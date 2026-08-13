@@ -22,10 +22,10 @@ AI输出膳食建议仅供参考，**不构成医疗/营养师专业指导**，�
 - RESTful API
 
 ## 仓库目录结构
-├── docs/ # PRD 全套需求文档、草图、UML
-├── src/ # 后端源码（开发中）
-├── .gitignore # Java 工程忽略配置
-└── LICENSE # MIT License
+- `docs/`：PRD全套需求文档、草图、UML
+- `src/`：后端源码（开发中）
+- `.gitignore`：Java工程忽略配置
+- `LICENSE`：MIT License
 
 ## 开发计划
 1. ✅ 产品需求文档定稿 V0.0.1‑design
