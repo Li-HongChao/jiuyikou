@@ -1,0 +1,7 @@
+# 生产环境配置：数据库、Redis、限流阈值等系统参数统一在此维护，不写死为Java常量（骨架阶段暂以注释占位）
+spring:
+  #  datasource:
+  #    driver-class-name: com.mysql.cj.jdbc.Driver
+  #    url: jdbc:mysql://<prod-host>:3306/jiuyikou?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai
+  #    username: ${DB_USERNAME}
+  #    password: ${DB_PASSWORD}

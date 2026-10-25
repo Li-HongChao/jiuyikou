@@ -1,0 +1,63 @@
+package com.jiuyikou.common;
+
+import cn.dev33.satoken.exception.NotLoginException;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.validation.FieldError;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
+
+/**
+ * 全局异常处理器：统一转为 Result，避免异常堆栈直接暴露给前端
+ */
+@Slf4j
+@RestControllerAdvice
+public class GlobalExceptionHandler {
+
+    /** 业务异常 */
+    @ExceptionHandler(BizException.class)
+    public Result<Void> handleBiz(BizException e) {
+        log.warn("BizException: code={}, msg={}", e.getCode(), e.getMessage());
+        return Result.fail(e.getCode(), e.getMessage());
+    }
+
+    /** 未登录 / token 失效（Sa-Token） */
+    @ExceptionHandler(NotLoginException.class)
+    public Result<Void> handleNotLogin(NotLoginException e) {
+        String type = e.getType();
+        if (NotLoginException.NOT_TOKEN.equals(type) || NotLoginException.INVALID_TOKEN.equals(type)) {
+            return Result.fail(ErrorCode.UNAUTHORIZED.getCode(), "未登录");
+        }
+        // token 过期 / 被顶下线 / 被踢：统一按"登录已过期"处理（前端跳登录并静默刷新）
+        return Result.fail(ErrorCode.TOKEN_EXPIRED.getCode(), "登录已过期");
+    }
+
+    /** 参数校验失败（@Valid） */
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    public Result<Void> handleValid(MethodArgumentNotValidException e) {
+        FieldError fe = e.getBindingResult().getFieldError();
+        String msg = fe != null ? fe.getField() + ": " + fe.getDefaultMessage() : ErrorCode.BAD_REQUEST.getMsg();
+        return Result.fail(ErrorCode.BAD_REQUEST.getCode(), msg);
+    }
+
+    /** 请求体不可读（JSON 格式错误等） */
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public Result<Void> handleUnreadable(HttpMessageNotReadableException e) {
+        return Result.fail(ErrorCode.BAD_REQUEST.getCode(), "请求体格式错误");
+    }
+
+    /** 资源不存在 */
+    @ExceptionHandler(NoResourceFoundException.class)
+    public Result<Void> handleNoResource(NoResourceFoundException e) {
+        return Result.fail(ErrorCode.NOT_FOUND.getCode(), ErrorCode.NOT_FOUND.getMsg());
+    }
+
+    /** 兜底异常 */
+    @ExceptionHandler(Exception.class)
+    public Result<Void> handleOther(Exception e) {
+        log.error("Unhandled exception", e);
+        return Result.fail(ErrorCode.INTERNAL_ERROR.getCode(), ErrorCode.INTERNAL_ERROR.getMsg());
+    }
+}

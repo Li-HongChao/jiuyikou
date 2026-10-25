@@ -1,0 +1,35 @@
+# 开发环境配置：数据库、Redis 等连接信息按本地环境填写后再启用（骨架阶段暂以注释占位）
+spring:
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://localhost:3306/diet-ai?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai
+    username: root
+    password: root
+  flyway:
+    enabled: true
+  data:
+    redis:
+      host: localhost
+      port: 6379
+  ai:
+    openai:
+      # 开发期占位 key；对接豆包 Ark / DeepSeek 时替换（两者均兼容 OpenAI 协议），
+      # 并视供应商设置 base-url，例如 https://ark.cn-beijing.volces.com/api/v3
+      api-key: ${AI_API_KEY:sk-placeholder}
+
+# 应用级开关
+app:
+  login:
+    # dev 模式：微信登录 code/phoneCode 传 "dev" 即模拟通过；短信验证码固定 123456
+    # 生产置 false 并配置微信 appid/secret 与短信服务商
+    dev-enabled: true
+
+# Sa-Token：三端统一 Authorization: Bearer <token>
+sa-token:
+  token-name: Authorization
+  token-prefix: Bearer
+  timeout: 604800
+  is-concurrent: true
+  is-share: true
+  token-style: uuid
+  is-log: false
