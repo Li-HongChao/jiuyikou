@@ -1,8 +1,0 @@
-spring:
-  application:
-    name: jiuyikou-server
-  profiles:
-    active: dev
-
-server:
-  port: 8080
