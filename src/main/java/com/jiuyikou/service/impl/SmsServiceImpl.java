@@ -1,28 +1,29 @@
-package com.jiuyikou.service;
+package com.jiuyikou.service.impl;
 
 import com.jiuyikou.common.BizException;
 import com.jiuyikou.common.ErrorCode;
+import com.jiuyikou.config.DevModeSwitch;
+import com.jiuyikou.service.ISmsService;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 /**
- * 短信验证码服务
- * dev 模式（app.login.dev-enabled=true）：固定验证码 123456，不真发短信
- * 生产：接短信服务商（阿里云/腾讯云），验证码存 Redis 5 分钟
+ * 短信验证码实现
+ * dev 模式：固定 123456；生产：接短信服务商 + Redis 存验证码（下版本实现）
  */
 @Slf4j
 @Service
-public class SmsService {
+@RequiredArgsConstructor
+public class SmsServiceImpl implements ISmsService {
 
     public static final String DEV_CODE = "123456";
 
-    @Value("${app.login.dev-enabled:true}")
-    private boolean devEnabled;
+    private final DevModeSwitch devMode;
 
-    /** 发送验证码 */
+    @Override
     public void sendCode(String phone) {
-        if (devEnabled) {
+        if (devMode.isActive()) {
             log.info("[dev] 短信验证码 {} → {}", DEV_CODE, phone);
             return;
         }
@@ -30,9 +31,9 @@ public class SmsService {
         throw new BizException(ErrorCode.INTERNAL_ERROR, "短信服务未配置");
     }
 
-    /** 校验验证码 */
+    @Override
     public void verify(String phone, String smsCode) {
-        if (devEnabled) {
+        if (devMode.isActive()) {
             if (smsCode == null || !DEV_CODE.equals(smsCode)) {
                 throw new BizException(ErrorCode.BAD_REQUEST, "验证码错误");
             }

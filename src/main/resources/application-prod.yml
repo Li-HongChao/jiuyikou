@@ -5,3 +5,9 @@ spring:
   #    url: jdbc:mysql://<prod-host>:3306/jiuyikou?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai
   #    username: ${DB_USERNAME}
   #    password: ${DB_PASSWORD}
+
+# dev 模拟登录：生产必须关闭。
+# 此为显式声明；真正的拦截由 DevModeSwitch 的 profile 双条件保证（误配也不会放行）。
+app:
+  login:
+    dev-enabled: false

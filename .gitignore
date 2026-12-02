@@ -25,3 +25,10 @@ replay_pid*
 
 # Maven build output
 target/
+
+# IDE
+.idea/
+
+# 构建产物（IDEA out）
+out/
+

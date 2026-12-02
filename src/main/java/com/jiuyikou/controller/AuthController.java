@@ -6,9 +6,9 @@ import com.jiuyikou.dto.LoginReq;
 import com.jiuyikou.dto.LoginResp;
 import com.jiuyikou.dto.SmsCodeReq;
 import com.jiuyikou.dto.UserVO;
-import com.jiuyikou.service.AuthService;
-import com.jiuyikou.service.SmsService;
-import com.jiuyikou.service.UserService;
+import com.jiuyikou.service.IAuthService;
+import com.jiuyikou.service.ISmsService;
+import com.jiuyikou.service.IUserService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -28,9 +28,9 @@ import org.springframework.web.bind.annotation.RestController;
 @RequiredArgsConstructor
 public class AuthController {
 
-    private final AuthService authService;
-    private final UserService userService;
-    private final SmsService smsService;
+    private final IAuthService authService;
+    private final IUserService userService;
+    private final ISmsService smsService;
 
     @Operation(summary = "三端统一登录（微信 openid / 手机号+验证码，自动注册）")
     @PostMapping("/login")

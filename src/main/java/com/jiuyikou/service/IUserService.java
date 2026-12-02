@@ -6,7 +6,7 @@ import com.jiuyikou.dto.UserVO;
 /**
  * 用户服务：档案查询与更新（TDEE 重算）
  */
-public interface UserService {
+public interface IUserService {
 
     /** 当前用户完整档案 */
     UserVO me(Long userId);

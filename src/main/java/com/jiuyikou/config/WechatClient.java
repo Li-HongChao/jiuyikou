@@ -2,8 +2,8 @@ package com.jiuyikou.config;
 
 import com.jiuyikou.common.BizException;
 import com.jiuyikou.common.ErrorCode;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 /**
@@ -15,16 +15,16 @@ import org.springframework.stereotype.Component;
  */
 @Slf4j
 @Component
+@RequiredArgsConstructor
 public class WechatClient {
 
-    @Value("${app.login.dev-enabled:true}")
-    private boolean devEnabled;
+    private final DevModeSwitch devMode;
 
     /**
      * 微信 code → openid
      */
     public String getOpenid(String code, String phone) {
-        if (devEnabled && "dev".equals(code)) {
+        if (devMode.isActive() && "dev".equals(code)) {
             return "dev_" + phone;
         }
         // 生产实现：GET https://api.weixin.qq.com/sns/jscode2session
@@ -36,7 +36,7 @@ public class WechatClient {
      * 微信手机号快捷验证 code → phone
      */
     public String getPhone(String phoneCode, String phone) {
-        if (devEnabled && "dev".equals(phoneCode)) {
+        if (devMode.isActive() && "dev".equals(phoneCode)) {
             return phone;
         }
         // 生产实现：POST https://api.weixin.qq.com/wxa/business/getuserphonenumber

@@ -9,8 +9,8 @@ import com.jiuyikou.dto.LoginReq;
 import com.jiuyikou.dto.LoginResp;
 import com.jiuyikou.entity.User;
 import com.jiuyikou.mapper.UserMapper;
-import com.jiuyikou.service.AuthService;
-import com.jiuyikou.service.SmsService;
+import com.jiuyikou.service.IAuthService;
+import com.jiuyikou.service.ISmsService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -24,11 +24,11 @@ import org.springframework.util.StringUtils;
 @Slf4j
 @Service
 @RequiredArgsConstructor
-public class AuthServiceImpl implements AuthService {
+public class AuthServiceImpl implements IAuthService {
 
     private final UserMapper userMapper;
     private final WechatClient wechatClient;
-    private final SmsService smsService;
+    private final ISmsService smsService;
 
     @Override
     public LoginResp login(LoginReq req) {

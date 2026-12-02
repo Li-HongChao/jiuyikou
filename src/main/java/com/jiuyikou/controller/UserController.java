@@ -4,7 +4,7 @@ import com.jiuyikou.common.Result;
 import com.jiuyikou.common.UserContext;
 import com.jiuyikou.dto.ProfileUpdateReq;
 import com.jiuyikou.dto.UserVO;
-import com.jiuyikou.service.UserService;
+import com.jiuyikou.service.IUserService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -23,7 +23,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RequiredArgsConstructor
 public class UserController {
 
-    private final UserService userService;
+    private final IUserService userService;
 
     @Operation(summary = "更新档案（传什么改什么；身高/体重/活动水平变更触发 TDEE 重算）")
     @PutMapping("/profile")

@@ -6,7 +6,7 @@ import com.jiuyikou.dto.LoginResp;
 /**
  * 认证服务：三端统一登录（微信 openid / 手机号）
  */
-public interface AuthService {
+public interface IAuthService {
 
     /**
      * 登录（自动注册/绑定）

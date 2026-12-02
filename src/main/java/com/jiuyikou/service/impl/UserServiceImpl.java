@@ -7,7 +7,7 @@ import com.jiuyikou.dto.ProfileUpdateReq;
 import com.jiuyikou.dto.UserVO;
 import com.jiuyikou.entity.User;
 import com.jiuyikou.mapper.UserMapper;
-import com.jiuyikou.service.UserService;
+import com.jiuyikou.service.IUserService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -18,7 +18,7 @@ import org.springframework.stereotype.Service;
  */
 @Service
 @RequiredArgsConstructor
-public class UserServiceImpl implements UserService {
+public class UserServiceImpl implements IUserService {
 
     private final UserMapper userMapper;
 
