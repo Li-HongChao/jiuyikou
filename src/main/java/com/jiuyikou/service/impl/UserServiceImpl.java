@@ -11,6 +11,9 @@ import com.jiuyikou.service.IUserService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
+import java.time.LocalDate;
+import java.time.Period;
+
 /**
  * 用户档案实现
  * TDEE 触发重算：gender/birthDate/height/weight/activityLevel 任一变更
@@ -19,6 +22,10 @@ import org.springframework.stereotype.Service;
 @Service
 @RequiredArgsConstructor
 public class UserServiceImpl implements IUserService {
+
+    /** 允许的年龄区间（软需 3.1.1） */
+    private static final int MIN_AGE = 12;
+    private static final int MAX_AGE = 65;
 
     private final UserMapper userMapper;
 
@@ -41,6 +48,7 @@ public class UserServiceImpl implements IUserService {
             recalc = true;
         }
         if (req.getBirthDate() != null) {
+            validateAge(req.getBirthDate());
             user.setBirthDate(req.getBirthDate());
             recalc = true;
         }
@@ -80,6 +88,17 @@ public class UserServiceImpl implements IUserService {
 
         userMapper.updateById(user);
         return UserVO.from(user);
+    }
+
+    /** 年龄必须在 12-65 岁之间（软需 3.1.1 基础身体信息约束） */
+    private void validateAge(LocalDate birthDate) {
+        if (birthDate.isAfter(LocalDate.now())) {
+            throw new BizException(ErrorCode.BAD_REQUEST, "出生日期不能是未来");
+        }
+        int age = Period.between(birthDate, LocalDate.now()).getYears();
+        if (age < MIN_AGE || age > MAX_AGE) {
+            throw new BizException(ErrorCode.BAD_REQUEST, "年龄需在 " + MIN_AGE + "-" + MAX_AGE + " 岁之间");
+        }
     }
 
     private User requireUser(Long userId) {

@@ -17,7 +17,7 @@ import java.util.List;
  *
  * 说明：
  * 1. 编辑为「整条替换」，只允许改 餐次 / 时间 / 名称 / 明细；
- * 2. 记录日期 recordDate 不允许修改（跨天编辑需重算两天，MVP 不支持）；
+ * 2. 记录日期 recordDate 不允许修改；
  * 3. 明细只传 食材ID + 克重，热量由后端实时计算。
  */
 @Data
@@ -34,6 +34,7 @@ public class RecordUpdateReq {
     private String snackTag;
 
     /** 记录名称，不传则取第一个食材名 */
+    @Size(max = 64, message = "记录名称不能超过 64 个字符")
     private String name;
 
     /** 明细列表（必填，整条替换，1~50 项） */

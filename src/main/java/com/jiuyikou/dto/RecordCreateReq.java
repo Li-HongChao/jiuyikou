@@ -16,8 +16,7 @@ import java.util.List;
 /**
  * 新增饮食记录请求（软需 4.2.4「添加饮食记录」）
  *
- * 明细只接收 食材ID + 克重，热量由后端按食材库 kcal/100g 实时计算，
- * 前端不传 kcal，避免热量数据被篡改。
+ * 明细只接收 食材ID + 克重，热量由后端按食材库 kcal/100g 实时计算。
  */
 @Data
 public class RecordCreateReq {
@@ -36,6 +35,7 @@ public class RecordCreateReq {
     private String snackTag;
 
     /** 记录名称，不传则取第一个食材名 */
+    @Size(max = 64, message = "记录名称不能超过 64 个字符")
     private String name;
 
     /** 明细列表（必填，1~50 项） */

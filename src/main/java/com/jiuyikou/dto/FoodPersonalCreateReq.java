@@ -28,5 +28,6 @@ public class FoodPersonalCreateReq {
     private Integer kcalPer100g;
 
     /** 展示单位（可选，默认 100g） */
+    @Size(max = 16, message = "展示单位不能超过 16 个字符")
     private String displayUnit;
 }
