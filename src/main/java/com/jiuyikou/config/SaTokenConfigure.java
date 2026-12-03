@@ -11,15 +11,22 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 /**
  * Sa-Token 拦截器：全局默认登录校验
  *
- * 放行规则：
- *  - auth/login、auth/sms-code；
- *  - 公共食物库的 GET 查询（/api/v1/food/list、/api/v1/food/{id}）；
- * 不放行：
- *  - /api/v1/food/my（个人食材，必须有登录态）；
- *  - /api/v1/food/personal 等写方法。
+ * 放行规则（白名单，默认拒绝）：
+ *  1. /api/v1/auth/login、/api/v1/auth/sms-code；
+ *  2. 公共食物库的两个只读接口：
+ *     - GET /api/v1/food/list
+ *     - GET /api/v1/food/{数字 id}
+ *
+ * 其余全部要求登录。新增接口默认走登录校验，避免「默认公开」的隐患。
  */
 @Configuration
 public class SaTokenConfigure implements WebMvcConfigurer {
+
+    private static final String FOOD_PREFIX = "/api/v1/food/";
+    private static final String FOOD_LIST = "/api/v1/food/list";
+
+    /** 详情接口的 id 段：纯数字 */
+    private static final String FOOD_DETAIL_ID_PATTERN = "\\d{1,19}";
 
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
@@ -30,16 +37,30 @@ public class SaTokenConfigure implements WebMvcConfigurer {
                         .check(r -> {
                             String path = SaHolder.getRequest().getRequestPath();
                             String method = SaHolder.getRequest().getMethod();
-                            // 公共食物库：GET 查询放行；/food/my 属个人数据，仍需登录
-                            boolean publicFoodGet = path.startsWith("/api/v1/food/")
-                                    && !path.startsWith("/api/v1/food/my")
-                                    && "GET".equalsIgnoreCase(method);
-                            if (publicFoodGet) {
+                            if (isPublicFoodGet(path, method)) {
                                 return;
                             }
                             StpUtil.checkLogin();
                         })))
                 .addPathPatterns("/api/v1/**")
                 .excludePathPatterns("/api/v1/auth/login", "/api/v1/auth/sms-code");
+    }
+
+    /**
+     * 是否允许匿名访问的公共食物库只读请求。
+     * 只放行「列表」与「按数字 id 查详情」，其余（含 /food/my、/food/personal）一律不放行。
+     */
+    private boolean isPublicFoodGet(String path, String method) {
+        if (!"GET".equalsIgnoreCase(method)) {
+            return false;
+        }
+        if (FOOD_LIST.equals(path)) {
+            return true;
+        }
+        if (!path.startsWith(FOOD_PREFIX)) {
+            return false;
+        }
+        String remainder = path.substring(FOOD_PREFIX.length());
+        return remainder.matches(FOOD_DETAIL_ID_PATTERN);
     }
 }
