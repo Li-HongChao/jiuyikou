@@ -4,6 +4,7 @@ import lombok.Data;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.Map;
 
 /**
  * 当日饮食汇总（软需 3.4 营养数据统计 + 4.5 数据联动）
@@ -17,11 +18,14 @@ public class RecordSummaryVO {
     /** 当日总摄入 kcal */
     private Integer totalKcal;
 
-    /** 当日运动消耗 kcal（运动模块为 P1，MVP 固定 0） */
+    /** 当日运动消耗 kcal（运动模块接入后为真实值，未记录时为 0） */
     private Integer exerciseKcal;
 
     /** 目标摄入 kcal（来自用户档案 goalIntake，可能为空） */
     private Integer goalIntake;
+
+    /** 分餐目标 {breakfast, lunch, dinner, snack}，四项之和 == goalIntake */
+    private Map<String, Integer> mealTarget;
 
     /** 剩余可摄入 = goalIntake - totalKcal（目标为空时为 null） */
     private Integer remaining;

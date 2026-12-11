@@ -10,10 +10,12 @@ import com.jiuyikou.dto.RecordVO;
 import com.jiuyikou.entity.DietItem;
 import com.jiuyikou.entity.DietRecord;
 import com.jiuyikou.entity.Food;
+import com.jiuyikou.entity.SportRecord;
 import com.jiuyikou.entity.User;
 import com.jiuyikou.mapper.DietItemMapper;
 import com.jiuyikou.mapper.DietRecordMapper;
 import com.jiuyikou.mapper.FoodMapper;
+import com.jiuyikou.mapper.SportRecordMapper;
 import com.jiuyikou.mapper.UserMapper;
 import com.jiuyikou.service.IRecordService;
 import lombok.RequiredArgsConstructor;
@@ -26,6 +28,7 @@ import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -53,10 +56,24 @@ public class RecordServiceImpl implements IRecordService {
     /** 允许的加餐子标签 */
     private static final Set<String> SNACK_TAGS = Set.of("snack", "fruit", "drink");
 
+    /** 分餐目标基准（1800kcal 场景下的经验值），实际按 goalIntake 等比缩放 */
+    private static final int BASE_MEAL_TOTAL = 1800;
+    private static final Map<String, Integer> BASE_MEAL_TARGET;
+
+    static {
+        Map<String, Integer> base = new LinkedHashMap<>();
+        base.put("breakfast", 500);
+        base.put("lunch", 700);
+        base.put("dinner", 600);
+        base.put("snack", 300);
+        BASE_MEAL_TARGET = java.util.Collections.unmodifiableMap(base);
+    }
+
     private final DietRecordMapper dietRecordMapper;
     private final DietItemMapper dietItemMapper;
     private final FoodMapper foodMapper;
     private final UserMapper userMapper;
+    private final SportRecordMapper sportRecordMapper;
 
     // ---------------------------------------------------------------
     // 新增
@@ -207,9 +224,9 @@ public class RecordServiceImpl implements IRecordService {
         RecordSummaryVO vo = new RecordSummaryVO();
         vo.setDate(target);
         vo.setTotalKcal(totalKcal);
-        // 运动模块（P1）未接入，消耗固定 0
-        vo.setExerciseKcal(0);
+        vo.setExerciseKcal(sumExerciseKcal(userId, target));
         vo.setGoalIntake(goalIntake);
+        vo.setMealTarget(mealTarget(goalIntake));
 
         if (goalIntake == null || goalIntake <= 0) {
             vo.setRemaining(null);
@@ -223,6 +240,39 @@ public class RecordServiceImpl implements IRecordService {
                     .divide(BigDecimal.valueOf(goalIntake), 2, RoundingMode.HALF_UP));
         }
         return vo;
+    }
+
+    /** 当日运动消耗合计 */
+    private int sumExerciseKcal(Long userId, LocalDate target) {
+        List<SportRecord> sports = sportRecordMapper.selectList(new LambdaQueryWrapper<SportRecord>()
+                .eq(SportRecord::getUserId, userId)
+                .eq(SportRecord::getRecordDate, target));
+        return sports.stream()
+                .mapToInt(s -> s.getConsumeKcal() == null ? 0 : s.getConsumeKcal())
+                .sum();
+    }
+
+    /**
+     * 分餐目标：固定比例 500 : 700 : 600 : 300（基准 1800kcal）等比缩放到 goalIntake。
+     *
+     * 为什么要等比缩放：这四个数是「1800kcal 场景下」的经验值，用户目标改成 1500 或 2200 时
+     * 直接返回原值会让四项之和不等于目标，前端进度条就永远对不上账。
+     * 四舍五入产生的误差补到午餐上，保证 sum(mealTarget) == goalIntake。
+     */
+    private Map<String, Integer> mealTarget(Integer goalIntake) {
+        if (goalIntake == null || goalIntake <= 0) {
+            return Map.of();
+        }
+        double ratio = goalIntake / (double) BASE_MEAL_TOTAL;
+        Map<String, Integer> target = new LinkedHashMap<>();
+        int sum = 0;
+        for (Map.Entry<String, Integer> e : BASE_MEAL_TARGET.entrySet()) {
+            int v = (int) Math.round(e.getValue() * ratio);
+            target.put(e.getKey(), v);
+            sum += v;
+        }
+        target.put("lunch", target.get("lunch") + (goalIntake - sum));
+        return target;
     }
 
     // ---------------------------------------------------------------

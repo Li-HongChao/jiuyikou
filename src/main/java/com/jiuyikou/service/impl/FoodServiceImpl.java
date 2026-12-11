@@ -63,7 +63,7 @@ public class FoodServiceImpl implements IFoodService {
     // ---------------------------------------------------------------
 
     @Override
-    public PageResult<FoodVO> list(String category, long page, long size) {
+    public PageResult<FoodVO> list(String category, String keyword, long page, long size) {
         if (category != null && !category.isBlank() && !CATEGORIES.contains(category)) {
             throw new BizException(ErrorCode.BAD_REQUEST, "category 仅支持 " + CATEGORIES);
         }
@@ -73,9 +73,13 @@ public class FoodServiceImpl implements IFoodService {
         if (size < 1 || size > 100) {
             size = 20;
         }
+        String kw = keyword == null ? "" : keyword.trim();
+        if (kw.length() > 32) {
+            throw new BizException(ErrorCode.BAD_REQUEST, "keyword 不能超过 32 个字符");
+        }
 
         String key = "food:list:" + (category == null || category.isBlank() ? "all" : category)
-                + ":" + page + ":" + size;
+                + ":" + (kw.isEmpty() ? "-" : kw) + ":" + page + ":" + size;
 
         String raw = getRaw(key);
         if (raw != null) {
@@ -95,6 +99,11 @@ public class FoodServiceImpl implements IFoodService {
                 .orderByAsc(Food::getId);
         if (category != null && !category.isBlank()) {
             wrapper.eq(Food::getCategory, category);
+        }
+        if (!kw.isEmpty()) {
+            // 转义 like 通配符，避免用户输入 % 或 _ 变成全表扫描式匹配
+            String escaped = kw.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
+            wrapper.like(Food::getFoodName, escaped);
         }
         Page<Food> dbPage = foodMapper.selectPage(new Page<>(page, size), wrapper);
         List<FoodVO> records = dbPage.getRecords().stream().map(FoodVO::from).toList();

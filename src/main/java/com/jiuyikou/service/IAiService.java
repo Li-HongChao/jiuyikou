@@ -1,0 +1,22 @@
+package com.jiuyikou.service;
+
+import com.jiuyikou.dto.AiScanVO;
+import com.jiuyikou.dto.MatchByFoodReq;
+import com.jiuyikou.dto.MatchDishVO;
+import com.jiuyikou.dto.MatchRecipeVO;
+import org.springframework.web.multipart.MultipartFile;
+
+import java.util.List;
+
+/** AI 三个能力：拍照识别 / 由菜寻餐 / 由餐寻菜 */
+public interface IAiService {
+
+    /** 拍照识别（依赖多模态模型，失败抛 AI_UNAVAILABLE） */
+    AiScanVO scan(Long userId, MultipartFile file, String meal);
+
+    /** 由菜寻餐：手头食材 → 菜谱（规则检索，不依赖模型） */
+    List<MatchRecipeVO> matchByFood(MatchByFoodReq req);
+
+    /** 由餐寻菜：菜名 → 食材清单（规则检索，不依赖模型） */
+    List<MatchDishVO> matchByDish(String keyword);
+}

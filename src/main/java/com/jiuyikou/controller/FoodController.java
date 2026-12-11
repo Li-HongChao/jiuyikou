@@ -33,13 +33,14 @@ public class FoodController {
 
     private final IFoodService foodService;
 
-    @Operation(summary = "公共食物列表（分类可选 + 分页）")
+    @Operation(summary = "公共食物列表（分类可选 + 名称搜索 + 分页）")
     @GetMapping("/list")
     public Result<PageResult<FoodVO>> list(
             @RequestParam(required = false) String category,
+            @RequestParam(required = false) String keyword,
             @RequestParam(defaultValue = "1") long page,
             @RequestParam(defaultValue = "20") long size) {
-        return Result.ok(foodService.list(category, page, size));
+        return Result.ok(foodService.list(category, keyword, page, size));
     }
 
     @Operation(summary = "食物详情")

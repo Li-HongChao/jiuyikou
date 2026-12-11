@@ -11,8 +11,8 @@ import java.util.List;
  */
 public interface IFoodService {
 
-    /** 公共食物列表（分类可选 + 分页），只返回 is_personal = 0 */
-    PageResult<FoodVO> list(String category, long page, long size);
+    /** 公共食物列表（分类可选 + 名称模糊搜索 + 分页），只返回 is_personal = 0 */
+    PageResult<FoodVO> list(String category, String keyword, long page, long size);
 
     /** 食物详情（公共或个人食材均可查） */
     FoodVO detail(Long id);
