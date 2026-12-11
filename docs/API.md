@@ -280,22 +280,39 @@ Authorization: Bearer <accessToken>
 
 ```json
 {
-  "name": "宫保鸡丁",
-  "confidence": 0.92,
   "items": [
-    { "name": "鸡胸肉", "grams": 180, "kcal": 239 },
-    { "name": "米饭", "grams": 200, "kcal": 232 }
+    { "name": "米饭", "grams": 100, "kcal": 116, "kcalSource": "db" },
+    { "name": "鸡胸肉", "grams": 150, "kcal": 200, "kcalSource": "db" },
+    { "name": "炒青菜", "grams": 80, "kcal": 96, "kcalSource": "ai" }
   ],
-  "total": 700
+  "total": 412,
+  "tip": "蛋白质够了，蔬菜可以再多一点",
+  "verdict": {
+    "level": "ok",
+    "remainingBefore": 1920,
+    "afterMeal": 1508,
+    "text": "这顿 412 kcal，吃完还剩 1508 kcal，晚餐正常吃就行"
+  },
+  "imageUrl": "/api/v1/file/meal/202612/3/8f3c2a1d4b7e49f0a5c6d8e1f2a3b4c5.jpg"
 }
 ```
 
 | 字段 | 类型 | 说明 |
 |---|---|---|
-| name | string | 识别菜名（**识别结果是一道餐食**，含食材明细） |
-| confidence | decimal | 置信度 0-1 |
-| items | array | AI 拆解的食材明细（前端可勾选实际食用项，热量=勾选项之和）；grams 数值克 |
-| total | int | 全项合计 kcal（基准，前端按份量系数 ×1.0/1.5/2.0 调整） |
+| items | array | 拆解出的食材，最多 8 项；前端可勾选、可改克重 |
+| items[].grams | int | 估算可食部克重，0–3000 |
+| items[].kcal | int | 库里匹配到的按「每 100g 热量 × 克重」算；没匹配到用模型估值，0–5000 |
+| items[].kcalSource | string | `db` / `ai`；`ai` 表示估算值，前端应加淡色提示 |
+| total | int | 服务端求和（不采用模型输出的合计） |
+| tip | string | 模型给的一句建议，≤ 30 字 |
+| verdict | object | 服务端规则结论；**未识别出食物、未设目标或计算异常时为 `null`**（未识别出食物时也不要解读成「0 kcal」） |
+| verdict.level | string | `ok` / `tight` / `over` / `unknown` |
+| verdict.remainingBefore | int | 识别前的当日剩余额度 |
+| verdict.afterMeal | int | 吃完这顿后的剩余，可能为负 |
+| verdict.text | string | 带具体数字的一句话结论 |
+| imageUrl | string | 压缩后餐食图的**相对路径**，前端拼上服务域名即可渲染；未配图床或上传失败时为 `null`。新建记录时原样回传给 `POST /record` 即可入库 |
+
+**图片处理**：上传图先在服务端压缩（长边 1280、JPEG 质量 0.82、自动纠正 EXIF 方向、PNG 透明铺白），同一份压缩图既用于识别也用于存储。实测 3.1MB 手机原图压到 181KB，识别与存储共用一份，避免两套图对不上。
 
 ### 3.8 MatchResult（AI 搭配）
 
@@ -523,8 +540,9 @@ Authorization: Bearer <accessToken>
 请求：`Record` 对象（不含 id/createdAt）。**后端负责**：
 - `type=exercise` 时按 `met × 体重 × minutes/60` 计算 kcal（若前端传了 kcal 以后端计算为准）
 - 校验 meal 枚举、date 合法性
+- 可选 `imageUrl`：把 `POST /ai/scan` 返回的 imageUrl 原样带上即可。服务端只接受本服务签发的 `/api/v1/file/meal/...` 路径，外链、相对路径、超长串一律静默丢弃（不影响记录创建），避免把任意外部地址写进库
 
-响应 data：完整 `Record`（含 id）。
+响应 data：完整 `Record`（含 id、imageUrl）。
 
 #### 4.4.3 修改记录
 
@@ -539,6 +557,16 @@ Authorization: Bearer <accessToken>
 `DELETE /api/v1/records/{id}`
 
 响应 data：`null`。删除后前端本地刷新（首页 overview / 记录页）。
+
+#### 4.4.5 餐食图访问
+
+`GET /api/v1/file/meal/{yyyyMM}/{userId}/{32位hex}.jpg`
+
+- **无需登录**：小程序的 `image` 组件带不了 `Authorization` 头，只能匿名读；安全性靠 32 位 UUID 不可枚举 + 后端严格校验路径形状（`meal/\\d{6}/\\d+/[0-9a-f]{32}\\.jpg`），路径穿越与非该形状的 key 一律 404。
+- 返回 `image/jpeg`，带 `Cache-Control: public, max-age=31536000`（图片内容不可变，长缓存）。
+- 图床未配置或对象不存在返回 404。
+
+> 为什么不直接给 OSS 地址：当前 bucket 所在账号开启了「阻止公共访问」，bucket 级和对象级 ACL 都改不动（`Put public bucket/object acl is not allowed`），直连一律 403。走后端代理后地址稳定，且将来要加行级鉴权只改 `FileController` 一处。
 
 ---
 
@@ -640,9 +668,27 @@ Authorization: Bearer <accessToken>
 `POST /api/v1/ai/scan`
 
 - Content-Type：`multipart/form-data`
-- 参数：`file`（图片文件，≤ 5MB，前端压缩后上传）、`meal`（可选，默认 lunch）
+- 参数：
+  - `file`：图片，≤ 5MB，JPEG / PNG / WebP
+  - `meal`：可选，默认 `lunch`（仅作场景标记，不影响识别）
+  - `note`：可选，用户补充的图外信息，如「三格餐盘，每格 120ml」；超 200 字截断
 
-响应 data：`AIScanResult`（见 3.7）。前端渲染为**餐食级**识别卡片：食材明细勾选 + 份量系数（×1.0/1.5/2.0）→ 确认后 `POST /records`（带 items 的菜品结构）。
+响应 data：`AIScanResult`（见 3.7）。前端渲染为**餐食级**识别卡片：食材明细勾选 + 份量系数（×1.0/1.5/2.0）→ 确认后 `POST /records`。
+
+分工口径：
+
+- **模型只做「是什么 + 多少克」**。系统提示词明确禁止它输出总热量和建议性结论，否则评估目标会污染识别数字（为了把结论说圆，它可能把 800 kcal 估成 600）；
+- **合计与结论在服务端算**：热量优先按 `t_food` 每 100g 数据 × 克重，匹配不到才用模型估值并标 `kcalSource=ai`；
+- **结论规则**（阈值 0.8 可调）：
+
+| 条件 | level | 文案示例 |
+|---|---|---|
+| 未设目标摄入 | unknown | 先完善档案，本次只算热量 |
+| total ≤ 剩余 × 0.8 | ok | 这顿 412 kcal，吃完还剩 1508 kcal，晚餐正常吃就行 |
+| 0.8×剩余 < total ≤ 剩余 | tight | 吃完只剩 120 kcal，主食减三分之一更稳 |
+| total > 剩余 | over | 比今天剩下的 300 kcal 还多 180 kcal，建议减量或换清淡的 |
+
+- 库匹配的候选集只有「公共食材 + 本人个人食材」。**别人的个人食材不参与匹配**，否则可以通过识别结果反推出他人私有食物名（横向越权）。
 
 #### 4.8.2 由菜寻餐
 
@@ -818,9 +864,28 @@ Authorization: Bearer <accessToken>
 | H5 | 后端开启 CORS；token 存 localStorage；上线需 https |
 | 微信小程序 | request 合法域名白名单配置；token 存 wx.storage；上传走 wx.uploadFile（multipart 字段名 `file`） |
 | App | 无域名限制；token 存本地存储；文件上传用 uni.uploadFile |
-| 图片 | 上传后返回对象存储 URL，各端直接渲染；前端上传前压缩（≤5MB） |
+| 图片 | 前端上传前压缩（长边 ≤1280、JPEG）；服务端再兜底压一次（长边 1280、质量 0.82、纠 EXIF 方向、PNG 透明铺白），识别与存储共用同一份；返回相对路径 `/api/v1/file/meal/...`，各端拼上域名渲染 |
 | 版本演进 | 接口统一 `/api/v1/`，破坏性变更升 v2，三端灰度 |
 | 时间 | 全链路使用服务器时间，前端不自行换算日期边界 |
+
+**图片存储的环境变量（v1.4）**：AK/SK 只从本机环境变量读，仓库与配置文件中只有占位符，不提交、不打日志。
+
+```powershell
+# 用户级环境变量，设一次即可（新开的进程能读到；已运行的 IDEA/终端要重启）
+[Environment]::SetEnvironmentVariable('OSS_ACCESS_KEY_ID', '<your-ak>', 'User')
+[Environment]::SetEnvironmentVariable('OSS_ACCESS_KEY_SECRET', '<your-sk>', 'User')
+[Environment]::SetEnvironmentVariable('OSS_ENDPOINT', 'oss-cn-beijing.aliyuncs.com', 'User')
+[Environment]::SetEnvironmentVariable('OSS_BUCKET', 'jyk-dev', 'User')
+```
+
+| 变量 | 默认值 | 说明 |
+|---|---|---|
+| `OSS_ENDPOINT` | `oss-cn-beijing.aliyuncs.com` | 地域节点，不带协议头 |
+| `OSS_ACCESS_KEY_ID` | 空 | 为空时整条上传链路跳过，识别照常可用 |
+| `OSS_ACCESS_KEY_SECRET` | 空 | 同上 |
+| `OSS_BUCKET` | `jyk-dev` | 桶名 |
+
+> 该 AK 建议在阿里云 RAM 里只授予 `jyk-dev` 的 `oss:PutObject` / `oss:GetObject`，不要给账号级全权限；一旦怀疑泄露，直接禁用并换新，代码不用改。
 
 **登录兼容（v1.2）**：三端统一走 `POST /auth/login` 单入口，`loginType` 区分通道——
 `wechat`（小程序 / 微信内 H5：wx.login code + getPhoneNumber phoneCode）与 `phone`（App / 浏览器 H5：手机号+验证码）。
@@ -832,6 +897,7 @@ Authorization: Bearer <accessToken>
 
 | 版本 | 日期 | 说明 |
 |---|---|---|
+| v1.4 | 2026-12-12 | 拍照识别加 `imageUrl`（图存 OSS，服务端压缩长边 1280）；记录支持 `imageUrl` 入库；新增 `GET /api/v1/file/**` 图片代理出口；`/ai/chat` 问答接口 |
 | v1.2 | 2026-10-25 | 三端鉴权定稿：`wechat-login` 改为统一入口 `login`（`loginType` 分支）+ 新增 `sms-code`；User 补 `phone`（账号主标识，脱敏返回）；微信 openid 降为登录凭证（可空）；DB V3 迁移（openid 可空 + phone 唯一索引） |
 | v1.1 | 2026-10-21 | 数据库定稿同步：User 补 `gender/birthDate`；食材/菜品补营养素预留字段（返回 null）；`grams` 统一数值克；明确分表存储（饮食/运动）与聚合层；新增会员/AI 额度/AI 日志预留表说明 |
 | v1.0 | 2026-10-21 | 初稿：对齐原型 v0.9 全部页面与交互结论（购物清单拆分、连续录入、提示词插槽、三端兼容） |
