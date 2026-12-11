@@ -3,6 +3,8 @@ package com.jiuyikou.common;
 import cn.dev33.satoken.exception.NotLoginException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.HttpMediaTypeNotSupportedException;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -54,6 +56,20 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public Result<Void> handleUnreadable(HttpMessageNotReadableException e) {
         return Result.fail(ErrorCode.BAD_REQUEST.getCode(), "请求体格式错误");
+    }
+
+    /** Content-Type 不支持（如 text/plain 调 JSON 接口）→ 参数问题，不是服务异常 */
+    @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
+    public Result<Void> handleMediaType(HttpMediaTypeNotSupportedException e) {
+        log.warn("Content-Type 不支持: {}", e.getContentType());
+        return Result.fail(ErrorCode.BAD_REQUEST.getCode(), "Content-Type 不支持，请使用 application/json");
+    }
+
+    /** 请求方法不支持（如用 GET 调 POST 接口） */
+    @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
+    public Result<Void> handleMethod(HttpRequestMethodNotSupportedException e) {
+        log.warn("请求方法不支持: {}", e.getMethod());
+        return Result.fail(ErrorCode.BAD_REQUEST.getCode(), "请求方法不支持: " + e.getMethod());
     }
 
     /** 资源不存在 */

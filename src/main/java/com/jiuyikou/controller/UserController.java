@@ -9,6 +9,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -29,5 +30,11 @@ public class UserController {
     @PutMapping("/profile")
     public Result<UserVO> updateProfile(@Valid @RequestBody ProfileUpdateReq req) {
         return Result.ok(userService.updateProfile(UserContext.userId(), req));
+    }
+
+    @Operation(summary = "按当前档案重算目标摄入（显式动作，不会自动触发）")
+    @PostMapping("/recalc-goal")
+    public Result<UserVO> recalcGoal() {
+        return Result.ok(userService.recalcGoal(UserContext.userId()));
     }
 }

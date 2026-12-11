@@ -32,6 +32,7 @@ v1.2 的 13 个接口只覆盖了「登录 / 档案 / 食材 / 记录」，前�
 | 14 | POST | `/api/v1/ai/scan` | 拍照识别（multipart，字段名 `file`） |
 | 15 | POST | `/api/v1/ai/match-by-food` | 手头食材 → 菜谱 |
 | 16 | POST | `/api/v1/ai/match-by-dish` | 菜名 → 食材清单 |
+| 17 | POST | `/api/v1/user/recalc-goal` | 按当前档案显式重算目标摄入（TDEE−500，下限 1200） |
 
 改造 1 个：
 
@@ -215,3 +216,44 @@ java -cp "target\classes;$(Get-Content target\cp.txt -Raw)" com.jiuyikou.Jiuyiko
    修复：改成 `required=false`，把「没传文件」交给 `validateImage` 抛 `40000 请上传图片`。**校验逻辑收敛到 service 一处，控制器不承担语义。**
 
 > 这两条都属于「编译能过、单元测试也未必能发现，只有真跑一遍才暴露」的问题，面试里可以当作「为什么要做接口联调」的具体例子讲。
+
+---
+
+## 11. 测试后的修复（方案 A：目标摄入不再被静默覆盖）
+
+### 11.1 改了什么
+
+`UserServiceImpl.updateProfile` 里，原来只要变更了性别/生日/身高/体重/活动量且本次没传 `goalIntake`，就会用 `TDEE-500` 覆盖用户目标。现在改为**只有目标为空时才补默认值**：
+
+```java
+// 只在从未设过目标时才补默认值
+if (user.getGoalIntake() == null && tdee != null) {
+    user.setGoalIntake(CalorieCalculator.defaultGoalIntake(tdee));
+}
+```
+
+新增 `POST /api/v1/user/recalc-goal`：按当前档案重算并写回，档案不全时返回 `40000 档案不完整，请先补齐性别、生日、身高、体重与活动量`。
+
+### 11.2 为什么不加 `goalIntakeCustom` 标记位
+
+记录「这个目标是系统的还是用户设的」听着更精确，但存量数据没有来源信息，回填只能靠猜；而且多一个状态位，之后每处改档案都要同步维护它。方案 A 的规则只有一句：**目标一旦有值就不动，要跟随体重就显式点一下**。少一个状态，少一类 bug。
+
+### 11.3 顺手修掉的三处
+
+| 问题 | 修复 |
+|---|---|
+| `Content-Type: text/plain` 调 JSON 接口返回 `50000` | 补 `HttpMediaTypeNotSupportedException` / `HttpRequestMethodNotSupportedException` 两个 handler，统一 `40000` |
+| `size=101` 被重置成 20（前端以为分页坏了） | 改成 clamp：`size<1 → 20`，`size>100 → 100` |
+| 分页、目标相关注释与实际行为不符 | 同步更新注释 |
+
+### 11.4 回归结果
+
+| 用例 | 结果 |
+|---|---|
+| 设目标 1500 → 改体重 81.5 | 目标仍 1500，TDEE 重算为 2413 ✅ |
+| 设目标 1500 → 打卡体重 81.2 | 目标仍 1500 ✅ |
+| 显式 `recalc-goal` | 1909 = TDEE 2409 − 500 ✅ |
+| 档案不全调 `recalc-goal` | `40000 档案不完整…` ✅ |
+| `size=101` / `size=1000` | 均返回 `size=100` ✅ |
+| `text/plain` 调 `/record` | `40000 Content-Type 不支持…` ✅ |
+| `DELETE /user/profile` | `40000 请求方法不支持: DELETE` ✅ |

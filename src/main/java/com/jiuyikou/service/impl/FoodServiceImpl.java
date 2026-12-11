@@ -70,8 +70,12 @@ public class FoodServiceImpl implements IFoodService {
         if (page < 1) {
             page = 1;
         }
-        if (size < 1 || size > 100) {
+        // 越界就 clamp 到边界，不要静默重置成 20：
+        // 前端传 size=101 期望"尽量多"，给回 20 会让人以为分页坏了
+        if (size < 1) {
             size = 20;
+        } else if (size > 100) {
+            size = 100;
         }
         String kw = keyword == null ? "" : keyword.trim();
         if (kw.length() > 32) {

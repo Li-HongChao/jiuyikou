@@ -81,11 +81,30 @@ public class UserServiceImpl implements IUserService {
             if (tdee != null) {
                 user.setTdee(tdee);
             }
-            if (!customGoal && tdee != null) {
+            // 只在从未设过目标时才补默认值。
+            // 目标摄入是减脂的核心参数，静默变化比"帮用户优化"更危险：
+            // 用户手工设的、以及系统以前补的，都属于既成目标，改体重只重算 TDEE，目标不动。
+            // 想跟随体重就显式调 recalcGoal()。
+            if (user.getGoalIntake() == null && tdee != null) {
                 user.setGoalIntake(CalorieCalculator.defaultGoalIntake(tdee));
             }
         }
 
+        userMapper.updateById(user);
+        return UserVO.from(user);
+    }
+
+    @Override
+    public UserVO recalcGoal(Long userId) {
+        User user = requireUser(userId);
+        Integer tdee = CalorieCalculator.calcTdee(
+                user.getGender(), user.getBirthDate(), user.getHeight(), user.getWeight(), user.getActivityLevel());
+        if (tdee == null) {
+            // 资料不全时宁可报错，也别拿半套数据算出一个假目标
+            throw new BizException(ErrorCode.BAD_REQUEST, "档案不完整，请先补齐性别、生日、身高、体重与活动量");
+        }
+        user.setTdee(tdee);
+        user.setGoalIntake(CalorieCalculator.defaultGoalIntake(tdee));
         userMapper.updateById(user);
         return UserVO.from(user);
     }

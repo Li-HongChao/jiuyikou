@@ -187,3 +187,29 @@ java -cp "target\classes;$(Get-Content target\cp.txt -Raw)" com.jiuyikou.Jiuyiko
 2. 4.4 个人食材缺改删 —— 功能缺口，补两个接口。
 3. 4.2 媒体类型异常码 + 4.3 分页 clamp —— 各几行代码，顺手带上。
 4. 4.3 裸 token / 微信 dev 的两处文档 —— 改注释与 `API.md`，不用改代码。
+
+---
+
+## 八、修复进展（2026-12-11 晚，方案 A）
+
+| 编号 | 问题 | 状态 | 处理 |
+|---|---|---|---|
+| 4.1 | 改档案体重重置自定义目标 | **已修复** | `UserServiceImpl` 改为「目标为空才补默认值」；新增 `POST /user/recalc-goal` 供用户显式重算 |
+| 4.2 | 非 JSON 请求体返回 50000 | **已修复** | 补 `HttpMediaTypeNotSupportedException`、`HttpRequestMethodNotSupportedException` 两个 handler → `40000` |
+| 4.3 | `size>100` 重置为 20 | **已修复** | 改为 clamp 到 100 |
+| 4.3 | 裸 token 返回 `40100`（文档写 40101） | 待改文档 | 代码行为无问题，`API.md` 待统一口径 |
+| 4.3 | 微信 dev 登录需额外传 `phone` | 待改文档 | `WechatClient` 注释已说明「手机号 = 请求传的 phone」，`API.md` 待补 |
+| 4.4 | 个人食材无改/删接口 | **未做** | 待定范围（需确认是否本期补） |
+| 4.5 | 微信 code 非法返回 50000 | 未做 | 优先级低，dev 联调时可接受 |
+
+回归验证（修复后重跑）：
+
+| 用例 | 结果 |
+|---|---|
+| 设目标 1500 → 改体重 81.5 | 目标仍 1500，TDEE 2413 ✅ |
+| 设目标 1500 → 打卡体重 81.2 | 目标仍 1500 ✅ |
+| 显式 `recalc-goal` | 1909 = 2409 − 500 ✅ |
+| 档案不全调 `recalc-goal` | `40000 档案不完整…` ✅ |
+| `size=101` / `size=1000` | 均 `size=100` ✅ |
+| `text/plain` 调 `/record` | `40000 Content-Type 不支持…` ✅ |
+| `DELETE /user/profile` | `40000 请求方法不支持: DELETE` ✅ |
