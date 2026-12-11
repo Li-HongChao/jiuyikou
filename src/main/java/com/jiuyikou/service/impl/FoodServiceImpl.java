@@ -7,6 +7,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.jiuyikou.common.BizException;
 import com.jiuyikou.common.ErrorCode;
 import com.jiuyikou.dto.FoodPersonalCreateReq;
+import com.jiuyikou.dto.FoodPersonalUpdateReq;
 import com.jiuyikou.dto.FoodVO;
 import com.jiuyikou.dto.PageResult;
 import com.jiuyikou.entity.Food;
@@ -217,6 +218,79 @@ public class FoodServiceImpl implements IFoodService {
                 .eq(Food::getIsEnable, 1)
                 .orderByDesc(Food::getId));
         return foods.stream().map(FoodVO::from).toList();
+    }
+
+    @Override
+    public FoodVO updatePersonal(Long userId, Long id, FoodPersonalUpdateReq req) {
+        Food food = requireOwnPersonal(userId, id);
+
+        boolean changed = false;
+        if (StringUtils.hasText(req.getFoodName())) {
+            String name = req.getFoodName().trim();
+            if (!name.equals(food.getFoodName())) {
+                // 同用户下不允许两个同名个人食材，否则创建接口的幂等语义会被绕过
+                Food dup = foodMapper.selectOne(new LambdaQueryWrapper<Food>()
+                        .eq(Food::getOwnerUserId, userId)
+                        .eq(Food::getIsPersonal, 1)
+                        .eq(Food::getIsEnable, 1)
+                        .eq(Food::getFoodName, name)
+                        .ne(Food::getId, id)
+                        .last("limit 1"));
+                if (dup != null) {
+                    throw new BizException(ErrorCode.CONFLICT, "已有同名个人食材");
+                }
+                food.setFoodName(name);
+                changed = true;
+            }
+        }
+        if (req.getKcalPer100g() != null) {
+            food.setKcalPer100g(req.getKcalPer100g());
+            changed = true;
+        }
+        if (StringUtils.hasText(req.getDisplayUnit())) {
+            food.setDisplayUnit(req.getDisplayUnit().trim());
+            changed = true;
+        }
+        if (!changed) {
+            throw new BizException(ErrorCode.BAD_REQUEST, "没有需要更新的字段");
+        }
+
+        foodMapper.updateById(food);
+        evictDetail(id);
+        log.info("[food] 修改个人食材 id={} userId={}", id, userId);
+        return FoodVO.from(food);
+    }
+
+    @Override
+    public void deletePersonal(Long userId, Long id) {
+        Food food = requireOwnPersonal(userId, id);
+        // 软删除：diet_item 里存的是 food_id + 名称/热量快照，
+        // 物理删会让历史引用彻底悬空，置 is_enable=0 后列表/详情都查不到，效果等同删除
+        food.setIsEnable(0);
+        foodMapper.updateById(food);
+        evictDetail(id);
+        log.info("[food] 删除个人食材（软删）id={} userId={}", id, userId);
+    }
+
+    /** 个人食材归属校验：不是本人的一律 404，不泄露「这条数据存在」 */
+    private Food requireOwnPersonal(Long userId, Long id) {
+        Food food = id == null ? null : foodMapper.selectById(id);
+        if (food == null
+                || food.getIsEnable() == null || food.getIsEnable() != 1
+                || food.getIsPersonal() == null || food.getIsPersonal() != 1
+                || !userId.equals(food.getOwnerUserId())) {
+            throw new BizException(ErrorCode.NOT_FOUND, "食物不存在");
+        }
+        return food;
+    }
+
+    /** 删/改后清掉详情缓存（个人食材本不写缓存，防的是 id 曾被公共缓存污染的历史残留） */
+    private void evictDetail(Long id) {
+        try {
+            redisTemplate.delete("food:detail:" + id);
+        } catch (Exception e) {
+            log.warn("[food] 清除详情缓存失败（忽略）id={} err={}", id, e.getMessage());
+        }
     }
 
     // ---------------------------------------------------------------

@@ -3,6 +3,7 @@ package com.jiuyikou.controller;
 import com.jiuyikou.common.Result;
 import com.jiuyikou.common.UserContext;
 import com.jiuyikou.dto.FoodPersonalCreateReq;
+import com.jiuyikou.dto.FoodPersonalUpdateReq;
 import com.jiuyikou.dto.FoodVO;
 import com.jiuyikou.dto.PageResult;
 import com.jiuyikou.service.IFoodService;
@@ -10,9 +11,11 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -59,5 +62,19 @@ public class FoodController {
     @GetMapping("/my")
     public Result<List<FoodVO>> my() {
         return Result.ok(foodService.listMy(UserContext.userId()));
+    }
+
+    @Operation(summary = "修改个人食材（仅本人，部分更新）")
+    @PutMapping("/{id}")
+    public Result<FoodVO> updatePersonal(@PathVariable Long id,
+                                        @Valid @RequestBody FoodPersonalUpdateReq req) {
+        return Result.ok(foodService.updatePersonal(UserContext.userId(), id, req));
+    }
+
+    @Operation(summary = "删除个人食材（仅本人，软删除）")
+    @DeleteMapping("/{id}")
+    public Result<Void> deletePersonal(@PathVariable Long id) {
+        foodService.deletePersonal(UserContext.userId(), id);
+        return Result.ok();
     }
 }

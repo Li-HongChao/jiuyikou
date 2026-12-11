@@ -55,7 +55,8 @@
 Authorization: Bearer <accessToken>
 ```
 
-- token 失效返回 `40101`，前端统一跳登录页（三端由前端封装请求层处理，页面无感知）。
+- token 缺失、格式不合法（如漏了 `Bearer ` 前缀）或伪造时返回 `40100`（未登录）；token 过期、被顶下线时返回 `40101`（登录已过期）。
+  两者的前端处理可以一致（跳登录页），但排错时要能区分：`40100` 多半是请求头没带对，`40101` 才是真的需要重新登录。
 
 ### 2.3 响应结构
 
@@ -79,9 +80,9 @@ Authorization: Bearer <accessToken>
 
 | code | 含义 | 前端处理 |
 |---|---|---|
-| 40000 | 参数错误 | toast msg |
-| 40100 | 未登录 | 跳登录 |
-| 40101 | token 过期 | 静默刷新 / 跳登录 |
+| 40000 | 参数错误（含 Content-Type 不支持、请求方法不支持） | toast msg |
+| 40100 | 未登录（缺 token / 格式不对 / 伪造） | 跳登录 |
+| 40101 | token 过期 / 被顶下线 | 静默刷新 / 跳登录 |
 | 40300 | 无权限 | toast |
 | 40400 | 资源不存在 | toast |
 | 40900 | 数据冲突（重复记录等） | toast msg |
@@ -381,7 +382,7 @@ Authorization: Bearer <accessToken>
 | loginType | string | 是 | `wechat` / `phone`（三端共用同一入口） |
 | code | string | wechat 必填 | 微信 `wx.login` 临时凭证（后端换 openid）；dev 模式传 `"dev"` |
 | phoneCode | string | wechat 必填 | 微信 `wx.getPhoneNumber` 手机号快捷验证 code（后端换手机号）；dev 模式传 `"dev"` |
-| phone | string | phone 必填 | 手机号（dev 模式 wechat 联调可传，作为模拟手机号） |
+| phone | string | phone 必填；**wechat 的 dev 模式也必填** | 手机号。dev 模式下 wechat 通道靠它模拟 `wx.getPhoneNumber` 的结果，不传会返回 `40000 手机号不能为空`（`openid` 会变成 `dev_null`，无法定位账号） |
 | smsCode | string | phone 必填 | 短信验证码（dev 模式固定 `123456`） |
 | nickname / avatarUrl | string | 否 | 首次登录建号时用户资料，后续用 `PUT /user/profile` 更新 |
 
@@ -437,7 +438,24 @@ Authorization: Bearer <accessToken>
 | mode | `relaxed` / `standard` / `strict`——**执行模式，提示词生成入参** |
 
 响应 data：更新后的完整 `User`。
-注意：更新 `height/weight/activityLevel` 后，后端重算 `tdee` 与 `goalIntake`（若用户未自定义 goalIntake）并随响应返回。
+注意：更新 `height/weight/activityLevel` 后，后端只重算 `tdee`，**不会改动已有的 `goalIntake`**——目标摄入是用户资产，改体重就静默改动它会让进度条失真。想按新体重调整目标，调 4.2.3 的显式重算接口。
+
+#### 4.2.3 重算目标摄入（显式动作）
+
+`POST /api/v1/user/recalc-goal`
+
+请求体：无。
+
+行为：按当前档案算出 `TDEE - 500`，下限 1200，写回 `goalIntake` 并同步 `tdee`。
+
+响应 data：更新后的完整 `User`。
+
+| 情况 | 返回 |
+|---|---|
+| 档案完整 | `code=0`，`data.goalIntake` 为新值 |
+| 档案不完整（缺性别/生日/身高/体重/活动量） | `40000 档案不完整，请先补齐性别、生日、身高、体重与活动量` |
+
+> 前端用法：档案页放「按当前体重重算目标」按钮，点击后拿返回值直接刷新页面，不要自动触发。
 
 ---
 
@@ -533,6 +551,37 @@ Authorization: Bearer <accessToken>
 | version | 前端本地缓存版本号；一致则返回 `{ "version": 3, "groups": null, "cached": true }`，前端直接使用本地数据，**不重新渲染** |
 
 响应 data：见 3.4。首次拉取全量，后续带版本号比对，避免同页面频繁重复拉取。
+
+> **实现变更**：v1.2 起公共列表改为 `GET /api/v1/food/list?category=&keyword=&page=&size=`（服务端分页 + 旁路缓存），上面的 `/foods?version=3` 方案已废弃；详情为 `GET /api/v1/food/{id}`。这两个 GET 是匿名白名单，其余食物接口都需要登录。
+
+#### 4.5.1 个人食材（增 / 改 / 删 / 查）
+
+个人食材写在同一张 `t_food` 表，靠 `is_personal=1` + `owner_user_id` 区分，不污染公共库。
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| POST | `/api/v1/food/personal` | 新增（同用户同名已存在时直接返回已有那条，幂等） |
+| GET | `/api/v1/food/my` | 我的个人食材列表（按 id 倒序） |
+| PUT | `/api/v1/food/{id}` | 修改（部分更新，传什么改什么） |
+| DELETE | `/api/v1/food/{id}` | 删除（软删除，`is_enable=0`） |
+
+新增请求：`{"foodName":"自制鸡胸丸","kcalPer100g":120,"displayUnit":"100g"}`
+
+修改请求（三个字段都可选，但不能全空）：
+
+```json
+{ "foodName": "自制鸡胸丸（改）", "kcalPer100g": 118, "displayUnit": "100g" }
+```
+
+| 情况 | 返回 |
+|---|---|
+| 修改成功 | `code=0`，`data` 为更新后的 Food |
+| 三个字段全空 | `40000 没有需要更新的字段` |
+| 改名撞上自己另一条同名个人食材 | `40900 已有同名个人食材` |
+| 不是本人的食材 / 已删除 / 不存在 | `40400 食物不存在` |
+| 删除成功 | `code=0`，`data=null` |
+
+**为什么软删除**：`diet_item` 存的是 `food_id` + 名称/热量快照，物理删会让历史记录引用悬空。置 `is_enable=0` 后列表和详情都查不到，效果等同删除，但历史数据仍可追溯。
 
 ---
 
