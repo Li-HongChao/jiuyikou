@@ -38,6 +38,13 @@ public class RecordCreateReq {
     @Size(max = 64, message = "记录名称不能超过 64 个字符")
     private String name;
 
+    /**
+     * 图片地址（可选）：直接回传 scan 返回的 imageUrl 即可。
+     * 服务端只接受本图床签发的地址，其它来源会被丢弃，不影响记录创建。
+     */
+    @Size(max = 500, message = "图片地址过长")
+    private String imageUrl;
+
     /** 明细列表（必填，1~50 项） */
     @NotEmpty(message = "items 不能为空")
     @Size(max = 50, message = "单条记录最多 50 个食材")

@@ -40,6 +40,9 @@ public class SaTokenConfigure implements WebMvcConfigurer {
                             if (isPublicFoodGet(path, method)) {
                                 return;
                             }
+                            if (isPublicFileGet(path, method)) {
+                                return;
+                            }
                             StpUtil.checkLogin();
                         })))
                 .addPathPatterns("/api/v1/**")
@@ -62,5 +65,14 @@ public class SaTokenConfigure implements WebMvcConfigurer {
         }
         String remainder = path.substring(FOOD_PREFIX.length());
         return remainder.matches(FOOD_DETAIL_ID_PATTERN);
+    }
+
+    /**
+     * 餐食图只读放行。
+     * 小程序的 image 组件带不了 Authorization 头，所以这里只能匿名；
+     * 真正的防线在 FileController：只接受 meal/YYYYMM/userId/32位UUID.jpg 这个形状。
+     */
+    private boolean isPublicFileGet(String path, String method) {
+        return "GET".equalsIgnoreCase(method) && path.startsWith("/api/v1/file/meal/");
     }
 }

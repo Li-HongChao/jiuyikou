@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.jiuyikou.common.BizException;
 import com.jiuyikou.common.ErrorCode;
+import com.jiuyikou.common.ImageCompressor;
 import com.jiuyikou.dto.AiChatReq;
 import com.jiuyikou.dto.AiChatTurn;
 import com.jiuyikou.dto.AiChatVO;
@@ -14,14 +15,18 @@ import com.jiuyikou.dto.MatchByFoodReq;
 import com.jiuyikou.dto.MatchDishVO;
 import com.jiuyikou.dto.MatchRecipeVO;
 import com.jiuyikou.dto.RecordSummaryVO;
+import com.jiuyikou.dto.ScanVerdictVO;
 import com.jiuyikou.dto.UserVO;
 import com.jiuyikou.entity.Dish;
 import com.jiuyikou.entity.DishItem;
+import com.jiuyikou.entity.Food;
 import com.jiuyikou.mapper.DishItemMapper;
 import com.jiuyikou.mapper.DishMapper;
+import com.jiuyikou.mapper.FoodMapper;
 import com.jiuyikou.service.IAiService;
 import com.jiuyikou.service.IRecordService;
 import com.jiuyikou.service.IUserService;
+import com.jiuyikou.service.StorageService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.client.ChatClient;
@@ -92,7 +97,8 @@ public class AiServiceImpl implements IAiService {
             2. 输出格式固定为 {"items":[{"name":"鸡胸肉","grams":150,"kcal":200}],"tip":"一句话建议"}；
             3. items 最多 8 项，grams 与 kcal 必须是整数，grams 是估算的可食部克重；
             4. tip 不超过 30 字，给一句减脂相关的建议；
-            5. 完全看不出食物时输出 {"items":[],"tip":"没看清，换个角度再拍一张"}。
+            5. 完全看不出食物时输出 {"items":[],"tip":"没看清，换个角度再拍一张"}；
+            6. 只做「识别 + 估克重」，不要判断能不能吃、不要给总热量、不要输出建议性结论——合计与结论由程序算。
             """;
 
     /**
@@ -107,7 +113,8 @@ public class AiServiceImpl implements IAiService {
             2. 提到热量、克数、时间必须给具体数字，不接受「适量」「少量」这种说法；
             3. 只聊吃、喝、体重、运动、营养，其它话题一句话说明你只管这一块，然后把话拉回来；
             4. 全文控制在 200 字以内，口语化，不用标题、加粗和列表符号；
-            5. 下面附了用户档案和今日数据，能用就用；和用户这次说的冲突时，以用户说的为准。
+            5. 下面附了用户档案和今日数据，能用就用；和用户这次说的冲突时，以用户说的为准；
+            6. 问「还能吃多少」「今天吃了多少」时，直接照抄【今日数据】里的数字，不要自己加减或估算；数据里没有的就说没有。
             """;
 
     /**
@@ -123,6 +130,7 @@ public class AiServiceImpl implements IAiService {
 
     private final DishMapper dishMapper;
     private final DishItemMapper dishItemMapper;
+    private final FoodMapper foodMapper;
     private final ObjectMapper objectMapper;
 
     /** ChatClient.Builder 由 Spring AI 自动装配；没配模型时这里是空，运行期降级而不是启动失败 */
@@ -132,15 +140,41 @@ public class AiServiceImpl implements IAiService {
     private final IUserService userService;
     private final IRecordService recordService;
 
+    /** 图床：没配密钥时 enabled()=false，上传整段跳过，识别不受影响 */
+    private final StorageService storageService;
+
     // ==================== 1. 拍照识别 ====================
 
     @Override
-    public AiScanVO scan(Long userId, MultipartFile file, String meal) {
-        validateImage(file);
+    public AiScanVO scan(Long userId, MultipartFile file, String meal, String note) {
+        // 类型按文件头判断，返回真实 MIME，后面直接喂给模型
+        MimeType mime = validateImage(file);
+
+        byte[] raw;
+        try {
+            raw = file.getBytes();
+        } catch (IOException e) {
+            throw new BizException(ErrorCode.BAD_REQUEST, "图片读取失败，请重试");
+        }
+
+        // 先压一遍：手机原图动辄 3MB，弱网上传十几秒；同一份字节既喂模型又存图床，不搞两套图
+        byte[] imageBytes = raw;
+        MimeType imageMime = mime;
+        try {
+            ImageCompressor.Result compressed = ImageCompressor.compress(raw);
+            imageBytes = compressed.data();
+            imageMime = MimeTypeUtils.IMAGE_JPEG;
+            log.info("[ai] 图片压缩 userId={} {}KB -> {}KB {}x{}", userId,
+                    raw.length / 1024, imageBytes.length / 1024,
+                    compressed.width(), compressed.height());
+        } catch (Exception e) {
+            // WebP 这类 ImageIO 没解码器的格式压不了：退回原图，识别先保住
+            log.warn("[ai] 图片压缩失败，回退原图 userId={}: {}", userId, e.getMessage());
+        }
 
         String content;
         try {
-            content = callVision(file);
+            content = callVision(imageBytes, imageMime, note);
         } catch (BizException e) {
             throw e;
         } catch (Exception e) {
@@ -149,30 +183,80 @@ public class AiServiceImpl implements IAiService {
             throw new BizException(ErrorCode.AI_UNAVAILABLE, "AI 识别暂时不可用，请稍后重试");
         }
 
-        return parseScanResult(content);
+        AiScanVO vo = parseScanResult(content);
+        // 模型只负责「是什么、多少克」；热量优先用食材库的每 100g 数据重算，匹配不上才认模型估值
+        enrichWithFoodLibrary(userId, vo.getItems());
+
+        // 合计必须在 enrich 之后重算，否则用的是模型自己加的数
+        int total = vo.getItems().stream()
+                .mapToInt(i -> i.getKcal() == null ? 0 : i.getKcal())
+                .sum();
+        vo.setTotal(total);
+        // 没识别出食物就不给结论：否则会输出「这顿 0 kcal，还能吃 1920」这种误导
+        vo.setVerdict(vo.getItems().isEmpty() ? null : buildVerdict(userId, total));
+        // 图床没配或上传失败时返回 null，识别结果照常给
+        vo.setImageUrl(storageService.uploadMeal(userId, imageBytes));
+        return vo;
     }
 
-    private void validateImage(MultipartFile file) {
+    /**
+     * 校验并返回真实图片类型。
+     *
+     * 不信任 Content-Type：实测小程序/命令行上传常把图片声明成 application/octet-stream，
+     * 按声明判断会把正常图片挡在门外；反过来，改扩展名冒充图片又能绕过去。
+     * 所以按文件头魔数判断，长度上限另外卡。
+     */
+    private MimeType validateImage(MultipartFile file) {
         if (file == null || file.isEmpty()) {
             throw new BizException(ErrorCode.BAD_REQUEST, "请上传图片");
         }
         if (file.getSize() > MAX_IMAGE_BYTES) {
             throw new BizException(ErrorCode.BAD_REQUEST, "图片不能超过 5MB");
         }
-        String type = file.getContentType();
-        if (type == null || !type.toLowerCase(Locale.ROOT).startsWith("image/")) {
-            throw new BizException(ErrorCode.BAD_REQUEST, "只支持图片文件");
+        MimeType mime;
+        try {
+            mime = sniffImage(file);
+        } catch (IOException e) {
+            throw new BizException(ErrorCode.BAD_REQUEST, "图片读取失败，请重新上传");
         }
+        if (mime == null) {
+            throw new BizException(ErrorCode.BAD_REQUEST, "只支持 JPG / PNG / GIF / WebP 图片");
+        }
+        return mime;
     }
 
-    private String callVision(MultipartFile file) throws IOException {
+    /** 按文件头判断图片类型，认不出返回 null */
+    private MimeType sniffImage(MultipartFile file) throws IOException {
+        byte[] head = new byte[12];
+        int n;
+        try (var in = file.getInputStream()) {
+            n = in.read(head);
+        }
+        if (n < 4) {
+            return null;
+        }
+        if ((head[0] & 0xFF) == 0xFF && (head[1] & 0xFF) == 0xD8 && (head[2] & 0xFF) == 0xFF) {
+            return MimeTypeUtils.IMAGE_JPEG;
+        }
+        if ((head[0] & 0xFF) == 0x89 && head[1] == 'P' && head[2] == 'N' && head[3] == 'G') {
+            return MimeTypeUtils.IMAGE_PNG;
+        }
+        if (head[0] == 'G' && head[1] == 'I' && head[2] == 'F' && head[3] == '8') {
+            return MimeTypeUtils.IMAGE_GIF;
+        }
+        if (head[0] == 'R' && head[1] == 'I' && head[2] == 'F' && head[3] == 'F'
+                && n >= 12 && head[8] == 'W' && head[9] == 'E' && head[10] == 'B' && head[11] == 'P') {
+            return new MimeType("image", "webp");
+        }
+        return null;
+    }
+
+    private String callVision(byte[] bytes, MimeType mime, String note) {
         ChatClient.Builder builder = chatClientBuilder.getIfAvailable();
         if (builder == null) {
             throw new BizException(ErrorCode.AI_UNAVAILABLE, "AI 识别暂未启用");
         }
 
-        byte[] bytes = file.getBytes();
-        MimeType mime = resolveMime(file.getContentType());
         // 包一层带文件名的 Resource，OpenAI 兼容接口需要 filename 才能判定为图片附件
         ByteArrayResource image = new ByteArrayResource(bytes) {
             @Override
@@ -181,20 +265,26 @@ public class AiServiceImpl implements IAiService {
             }
         };
 
-        return builder.build()
+        // 用户补充的图外信息（比如「每格 120ml」）能显著提高克重估算，拼在正文里，别塞系统提示词
+        String text = StringUtils.hasText(note)
+                ? "请识别这张照片里的食物。用户补充：" + abbreviate(note.trim(), 200)
+                : "请识别这张照片里的食物。";
+
+        ChatResponse response = builder.build()
                 .prompt()
                 .system(SCAN_SYSTEM)
-                .user(u -> u.text("请识别这张照片里的食物。").media(mime, image))
+                .user(u -> u.text(text).media(mime, image))
                 .call()
-                .content();
-    }
+                .chatResponse();
 
-    private MimeType resolveMime(String contentType) {
-        try {
-            return MimeType.valueOf(contentType == null ? "image/jpeg" : contentType);
-        } catch (Exception e) {
-            return MimeTypeUtils.IMAGE_JPEG;
+        Usage usage = response == null || response.getMetadata() == null ? null : response.getMetadata().getUsage();
+        if (usage != null) {
+            // 记下这次识别烧了多少 token：压缩到底省了多少，看这条日志就能算
+            log.info("[ai] scan 用量 pt={} ct={} bytes={}",
+                    usage.getPromptTokens(), usage.getCompletionTokens(), bytes.length);
         }
+        return response == null || response.getResult() == null
+                ? null : response.getResult().getOutput().getText();
     }
 
     /** 模型输出不可全信：先剥代码块，再按 JSON 解析，逐项做数值兜底 */
@@ -250,6 +340,120 @@ public class AiServiceImpl implements IAiService {
 
     private static int clamp(int v, int min, int max) {
         return Math.max(min, Math.min(max, v));
+    }
+
+    // ==================== 拍照识别：库匹配 + 结论 ====================
+
+    /**
+     * 用食材库重算热量。
+     *
+     * 只匹配「公共食材 + 当前用户自己的个人食材」，绝不查别人的个人食材——
+     * 否则别人私有的食物名会通过识别结果泄露出去（横向越权）。
+     */
+    private void enrichWithFoodLibrary(Long userId, List<AiItemVO> items) {
+        if (items == null || items.isEmpty()) {
+            return;
+        }
+        List<Food> candidates = loadCandidateFoods(userId);
+        for (AiItemVO item : items) {
+            Food food = bestMatch(item.getName(), candidates);
+            if (food == null || food.getKcalPer100g() == null) {
+                // 库里没有这种食物，退回模型估值，标记来源让前端可以提示「这条是估算」
+                item.setKcalSource("ai");
+                continue;
+            }
+            int grams = item.getGrams() == null ? 0 : item.getGrams();
+            int kcal = (int) Math.round(food.getKcalPer100g() * grams / 100.0);
+            item.setKcal(clamp(kcal, 0, 5000));
+            item.setKcalSource("db");
+        }
+    }
+
+    private List<Food> loadCandidateFoods(Long userId) {
+        try {
+            return foodMapper.selectList(new LambdaQueryWrapper<Food>()
+                    .eq(Food::getIsEnable, 1)
+                    .and(w -> w.eq(Food::getIsPersonal, 0)
+                            .or(o -> o.eq(Food::getIsPersonal, 1).eq(Food::getOwnerUserId, userId)))
+                    .last("LIMIT 1000"));
+        } catch (Exception e) {
+            log.warn("[ai] 加载食材库失败 userId={}: {}", userId, e.getMessage());
+            return List.of();
+        }
+    }
+
+    /** 名字越接近越优先：双向包含，长度差最小的胜出 */
+    private Food bestMatch(String rawName, List<Food> candidates) {
+        if (candidates.isEmpty() || !StringUtils.hasText(rawName)) {
+            return null;
+        }
+        String name = normalize(rawName);
+        if (name.length() < 2) {
+            return null;
+        }
+        Food best = null;
+        int bestDiff = Integer.MAX_VALUE;
+        for (Food food : candidates) {
+            String foodName = normalize(food.getFoodName());
+            // 单字名（米、油、肉）不参与包含匹配，否则「鸡胸肉」会被「肉」抢走
+            if (foodName.length() < 2) {
+                continue;
+            }
+            if (!name.equals(foodName) && !name.contains(foodName) && !foodName.contains(name)) {
+                continue;
+            }
+            int diff = Math.abs(foodName.length() - name.length());
+            if (diff < bestDiff) {
+                bestDiff = diff;
+                best = food;
+            }
+        }
+        return best;
+    }
+
+    /** 去掉括号注释和空白：鸡胸肉（生） → 鸡胸肉 */
+    private static String normalize(String s) {
+        if (s == null) {
+            return "";
+        }
+        return s.replaceAll("[（(][^）)]*[）)]", "").replaceAll("\\s+", "").toLowerCase(Locale.ROOT);
+    }
+
+    /**
+     * 「这顿能不能吃」由规则算，不让模型判断。
+     * 判据是识别总热量 vs 今日剩余额度，剩余额度每次实时查库，不接受前端传入。
+     */
+    private ScanVerdictVO buildVerdict(Long userId, int total) {
+        try {
+            RecordSummaryVO s = recordService.summary(userId, LocalDate.now());
+            Integer goal = s.getGoalIntake();
+            if (goal == null) {
+                return new ScanVerdictVO("unknown", null, null,
+                        "还没设置每日目标摄入，先完善档案；这次只给你算热量");
+            }
+            int remaining = s.getRemaining() == null ? goal : s.getRemaining();
+            int after = remaining - total;
+
+            if (remaining <= 0) {
+                return new ScanVerdictVO("over", remaining, after,
+                        "今天已经超出目标 " + Math.abs(remaining) + " kcal，这顿建议只吃一半，或者换成清淡的");
+            }
+            if (total <= remaining * 0.8) {
+                return new ScanVerdictVO("ok", remaining, after,
+                        "这顿 " + total + " kcal，吃完还剩 " + after + " kcal，晚餐正常吃就行");
+            }
+            if (total <= remaining) {
+                return new ScanVerdictVO("tight", remaining, after,
+                        "这顿 " + total + " kcal，吃完只剩 " + after + " kcal，主食减三分之一更稳");
+            }
+            return new ScanVerdictVO("over", remaining, after,
+                    "这顿 " + total + " kcal，比今天剩下的 " + remaining + " kcal 还多 "
+                            + (total - remaining) + " kcal，建议减量或换清淡的");
+        } catch (Exception e) {
+            // 结论算不出来不影响识别本身，返回 null，前端只展示热量
+            log.warn("[ai] 计算识别结论失败 userId={}: {}", userId, e.getMessage());
+            return null;
+        }
     }
 
     private static String abbreviate(String s) {

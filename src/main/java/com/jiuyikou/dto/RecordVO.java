@@ -23,6 +23,9 @@ public class RecordVO {
     private Integer totalKcal;
     private List<RecordItemVO> items;
 
+    /** 餐食图（本图床地址），没拍图时为 null */
+    private String imageUrl;
+
     /** 由实体 + 明细组装视图对象 */
     public static RecordVO from(DietRecord record, List<DietItem> items) {
         RecordVO vo = new RecordVO();
@@ -33,6 +36,7 @@ public class RecordVO {
         vo.setSnackTag(record.getSnackTag());
         vo.setName(record.getName());
         vo.setTotalKcal(record.getTotalKcal());
+        vo.setImageUrl(record.getImageUrl());
         vo.setItems(items == null ? List.of() : items.stream().map(RecordItemVO::from).toList());
         return vo;
     }

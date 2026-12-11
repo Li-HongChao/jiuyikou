@@ -13,8 +13,8 @@ import java.util.List;
 /** AI 四个能力：拍照识别 / 由菜寻餐 / 由餐寻菜 / 问答 */
 public interface IAiService {
 
-    /** 拍照识别（依赖多模态模型，失败抛 AI_UNAVAILABLE） */
-    AiScanVO scan(Long userId, MultipartFile file, String meal);
+    /** 拍照识别（依赖多模态模型，失败抛 AI_UNAVAILABLE）；note 是用户补充的图外信息，如「每格 120ml」 */
+    AiScanVO scan(Long userId, MultipartFile file, String meal, String note);
 
     /** 问答（同步）：注入用户档案与当日数据，失败抛 AI_UNAVAILABLE */
     AiChatVO chat(Long userId, AiChatReq req);

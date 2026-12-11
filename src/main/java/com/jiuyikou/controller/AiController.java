@@ -35,12 +35,13 @@ public class AiController {
 
     private final IAiService aiService;
 
-    @Operation(summary = "拍照识别（multipart，字段名 file）")
+    @Operation(summary = "拍照识别（multipart，字段名 file；note 可补充图外信息）")
     @PostMapping(value = "/scan", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public Result<AiScanVO> scan(@RequestParam(value = "file", required = false) MultipartFile file,
-                                 @RequestParam(required = false, defaultValue = "lunch") String meal) {
+                                 @RequestParam(required = false, defaultValue = "lunch") String meal,
+                                 @RequestParam(required = false) String note) {
         // 故意不写 required=true：缺文件交给 service 抛 40000，而不是让 Spring 抛 500
-        return Result.ok(aiService.scan(UserContext.userId(), file, meal));
+        return Result.ok(aiService.scan(UserContext.userId(), file, meal, note));
     }
 
     @Operation(summary = "由菜寻餐：手头食材 → 菜谱")

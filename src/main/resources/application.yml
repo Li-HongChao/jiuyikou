@@ -3,6 +3,12 @@ spring:
     name: jiuyikou-server
   profiles:
     active: dev
+  servlet:
+    multipart:
+      # Tomcat 默认单文件 1MB，比业务里写的 5MB 上限还小——
+      # 不显式放开的话，2MB 的餐食照片会在解析阶段直接 500，压根进不到 service 的校验
+      max-file-size: 5MB
+      max-request-size: 10MB
 
 server:
   port: 8080

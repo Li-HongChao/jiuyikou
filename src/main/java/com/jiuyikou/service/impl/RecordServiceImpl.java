@@ -18,6 +18,7 @@ import com.jiuyikou.mapper.FoodMapper;
 import com.jiuyikou.mapper.SportRecordMapper;
 import com.jiuyikou.mapper.UserMapper;
 import com.jiuyikou.service.IRecordService;
+import com.jiuyikou.service.StorageService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -78,6 +79,9 @@ public class RecordServiceImpl implements IRecordService {
     private final UserMapper userMapper;
     private final SportRecordMapper sportRecordMapper;
 
+    /** 校验记录里的图片地址确实由本图床签发 */
+    private final StorageService storageService;
+
     // ---------------------------------------------------------------
     // 新增
     // ---------------------------------------------------------------
@@ -111,6 +115,7 @@ public class RecordServiceImpl implements IRecordService {
         record.setSourceType("manual");
         record.setName(resolveName(req.getName(), items.get(0).getFoodName()));
         record.setTotalKcal(totalKcal);
+        record.setImageUrl(sanitizeImageUrl(req.getImageUrl()));
         record.setIsDeleted(0);
         dietRecordMapper.insert(record);
 
@@ -354,6 +359,21 @@ public class RecordServiceImpl implements IRecordService {
     /** 记录名称：优先用传入值，为空则取第一个食材名 */
     private String resolveName(String name, String fallback) {
         return (name == null || name.isBlank()) ? fallback : name;
+    }
+
+    /**
+     * 图片路径只认本服务签发的（/api/v1/file/meal/...）。
+     * 前端把 scan 返回的 imageUrl 原样带回来就行；外链、相对路径、超长串一律丢弃，不写脏数据。
+     */
+    private String sanitizeImageUrl(String url) {
+        if (url == null || url.isBlank()) {
+            return null;
+        }
+        String trimmed = url.trim();
+        if (trimmed.length() > 500) {
+            return null;
+        }
+        return storageService.isOwnPath(trimmed) ? trimmed : null;
     }
 
     /** 查询单条记录的全部明细 */
