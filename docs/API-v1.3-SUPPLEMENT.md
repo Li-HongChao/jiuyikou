@@ -168,3 +168,50 @@ spring:
         options:
           model: <你的接入点 ID>
 ```
+
+---
+
+## 10. 联调实测记录（2026-12-11）
+
+启动方式（离线依赖已缓存，不再走 `spring-boot:run`，避免它去拉 test 依赖）：
+
+```powershell
+mvn -o compile
+mvn dependency:build-classpath -Dmdep.outputFile=target\cp.txt -Dmdep.includeScope=runtime
+java -cp "target\classes;$(Get-Content target\cp.txt -Raw)" com.jiuyikou.JiuyikouApplication
+```
+
+实测结果（账号 `13800000001`，档案体重先打卡为 82.0kg）：
+
+| 接口 | 结果 |
+|---|---|
+| `POST /body` 82.4 → 再提交 82.0 | 同日覆盖成功，`GET /body?range=7` 只剩一条 82.0 |
+| `GET /body?range=99` | 非法值按 7 处理，返回 `range: 7` |
+| `GET /record/summary` | `mealTarget = {438, 613, 525, 263}`，和 = 1839 = `goalIntake` |
+| `POST /sport` 跑步 30min | `consumeKcal = 328`（8.0 × 82 × 0.5），`summary.exerciseKcal` 同步变 328、`netRemaining` 1839→2167 |
+| `PUT /sport/{id}` 改 60min | `consumeKcal = 656`，MET 沿用快照 |
+| `DELETE /sport/{id}` | 列表变空（逻辑删除） |
+| `POST /shopping` 宫保鸡丁 | 明细落库；同名再提交 → `40900 已在购物清单中` |
+| `PUT /shopping/{id}/items/{itemId}` | `bought` 由 false → true，列表可见 |
+| `GET /assistant/prompts?scenes=home,record,trend,body` | 4 条文案按 mode 生成，`trend` 因数据不足走「数据太少」文案 |
+| `POST /ai/match-by-dish` keyword=鸡 | 命中 3 道菜，带完整食材明细与 `desc` |
+| `POST /ai/match-by-food` 鸡胸肉+黄瓜 | 宫保鸡丁（命中 2、缺 2）排第一，鸡胸肉沙拉次之 |
+| `POST /ai/match-by-food` 空数组 | `40000 请至少提供一个手头食材` |
+| `POST /ai/scan` 不带文件 | `40000 请上传图片` |
+| `POST /ai/scan` 传 jpg（占位 key） | `50300 AI 识别暂时不可用，请稍后重试`（降级生效，未抛 500） |
+| `POST /ai/scan` 传 txt | `40000 只支持图片文件` |
+| `GET /food/list?keyword=鸡` | 命中 1 条，缓存 key 带 keyword 段正常 |
+| `GET /food/list?keyword=` 超 32 字符 | `40000 keyword 不能超过 32 个字符` |
+| `POST /auth/logout` → `GET /auth/me` | 登出后 `40100 未登录` |
+
+### 联调暴露并已修复的两个 bug
+
+1. **分餐目标被误差修正吃掉**（`RecordServiceImpl`）
+   基准表是 500/700/600/300（合计 2100），但 `BASE_MEAL_TOTAL` 硬编码成 1800，缩放系数偏大，取整后总和 2146，多出来的 307 全被「补到 lunch」的逻辑减掉——实测 `goalIntake=1839` 时午餐只剩 **408**，而晚餐是 613，明显不合理。
+   修复：`BASE_MEAL_TOTAL` 改为由基准表自己求和（静态块里 `base.values().stream().mapToInt(...).sum()`），单一数据源，两处不会再漂移。修复后为 438/613/525/263。
+
+2. **`scan` 缺文件返回 50000 而不是 40000**（`AiController`）
+   `@RequestParam("file")` 默认 `required=true`，Spring 抛 `MissingServletRequestPartException`，全局兜底成了 50000。
+   修复：改成 `required=false`，把「没传文件」交给 `validateImage` 抛 `40000 请上传图片`。**校验逻辑收敛到 service 一处，控制器不承担语义。**
+
+> 这两条都属于「编译能过、单元测试也未必能发现，只有真跑一遍才暴露」的问题，面试里可以当作「为什么要做接口联调」的具体例子讲。

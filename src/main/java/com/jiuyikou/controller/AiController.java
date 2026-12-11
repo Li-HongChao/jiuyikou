@@ -35,8 +35,9 @@ public class AiController {
 
     @Operation(summary = "拍照识别（multipart，字段名 file）")
     @PostMapping(value = "/scan", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    public Result<AiScanVO> scan(@RequestParam("file") MultipartFile file,
+    public Result<AiScanVO> scan(@RequestParam(value = "file", required = false) MultipartFile file,
                                  @RequestParam(required = false, defaultValue = "lunch") String meal) {
+        // 故意不写 required=true：缺文件交给 service 抛 40000，而不是让 Spring 抛 500
         return Result.ok(aiService.scan(UserContext.userId(), file, meal));
     }
 

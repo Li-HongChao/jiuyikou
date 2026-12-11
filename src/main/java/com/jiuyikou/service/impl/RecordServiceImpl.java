@@ -56,8 +56,8 @@ public class RecordServiceImpl implements IRecordService {
     /** 允许的加餐子标签 */
     private static final Set<String> SNACK_TAGS = Set.of("snack", "fruit", "drink");
 
-    /** 分餐目标基准（1800kcal 场景下的经验值），实际按 goalIntake 等比缩放 */
-    private static final int BASE_MEAL_TOTAL = 1800;
+    /** 分餐目标基准（2100kcal 场景下的经验值），实际按 goalIntake 等比缩放 */
+    private static final int BASE_MEAL_TOTAL;
     private static final Map<String, Integer> BASE_MEAL_TARGET;
 
     static {
@@ -67,6 +67,9 @@ public class RecordServiceImpl implements IRecordService {
         base.put("dinner", 600);
         base.put("snack", 300);
         BASE_MEAL_TARGET = java.util.Collections.unmodifiableMap(base);
+        // 基准总量由基准表自己求和：500+700+600+300=2100。
+        // 之前这里写死 1800，与基准表不同步，导致缩放系数偏大、误差全砸到午餐上（实测 goalIntake=1839 时午餐只剩 408）。
+        BASE_MEAL_TOTAL = base.values().stream().mapToInt(Integer::intValue).sum();
     }
 
     private final DietRecordMapper dietRecordMapper;
@@ -255,7 +258,7 @@ public class RecordServiceImpl implements IRecordService {
     /**
      * 分餐目标：固定比例 500 : 700 : 600 : 300（基准 1800kcal）等比缩放到 goalIntake。
      *
-     * 为什么要等比缩放：这四个数是「1800kcal 场景下」的经验值，用户目标改成 1500 或 2200 时
+     * 为什么要等比缩放：这四个数是「2100kcal 场景下」的经验值，用户目标改成 1500 或 2200 时
      * 直接返回原值会让四项之和不等于目标，前端进度条就永远对不上账。
      * 四舍五入产生的误差补到午餐上，保证 sum(mealTarget) == goalIntake。
      */
