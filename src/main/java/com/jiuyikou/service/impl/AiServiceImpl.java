@@ -5,19 +5,33 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.jiuyikou.common.BizException;
 import com.jiuyikou.common.ErrorCode;
+import com.jiuyikou.dto.AiChatReq;
+import com.jiuyikou.dto.AiChatTurn;
+import com.jiuyikou.dto.AiChatVO;
 import com.jiuyikou.dto.AiItemVO;
 import com.jiuyikou.dto.AiScanVO;
 import com.jiuyikou.dto.MatchByFoodReq;
 import com.jiuyikou.dto.MatchDishVO;
 import com.jiuyikou.dto.MatchRecipeVO;
+import com.jiuyikou.dto.RecordSummaryVO;
+import com.jiuyikou.dto.UserVO;
 import com.jiuyikou.entity.Dish;
 import com.jiuyikou.entity.DishItem;
 import com.jiuyikou.mapper.DishItemMapper;
 import com.jiuyikou.mapper.DishMapper;
 import com.jiuyikou.service.IAiService;
+import com.jiuyikou.service.IRecordService;
+import com.jiuyikou.service.IUserService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.client.ChatClient;
+import org.springframework.ai.chat.messages.AssistantMessage;
+import org.springframework.ai.chat.messages.Message;
+import org.springframework.ai.chat.messages.SystemMessage;
+import org.springframework.ai.chat.messages.UserMessage;
+import org.springframework.ai.chat.metadata.Usage;
+import org.springframework.ai.chat.model.ChatResponse;
+import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.stereotype.Service;
@@ -27,6 +41,8 @@ import org.springframework.util.StringUtils;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
+import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
@@ -60,6 +76,15 @@ public class AiServiceImpl implements IAiService {
     /** 搭配推荐上限 */
     private static final int MAX_RECIPES = 5;
 
+    /** 单次提问上限，超了直接拒，别拿长文本烧 token */
+    private static final int MAX_CHAT_MESSAGE_LEN = 500;
+
+    /** 历史最多带 10 条消息（约 5 轮），再往前模型也用不上，纯烧钱 */
+    private static final int MAX_HISTORY_MESSAGES = 10;
+
+    /** 单条历史内容裁剪长度，防止某一条把上下文撑爆 */
+    private static final int MAX_HISTORY_CONTENT_LEN = 300;
+
     private static final String SCAN_SYSTEM = """
             你是减脂餐营养估算助手。用户会发一张餐食照片，你要识别其中可食用的食材并估算热量。
             硬性要求：
@@ -70,12 +95,42 @@ public class AiServiceImpl implements IAiService {
             5. 完全看不出食物时输出 {"items":[],"tip":"没看清，换个角度再拍一张"}。
             """;
 
+    /**
+     * 问答的系统提示词。
+     * 刻意写得短而硬：字数上限压住输出成本，"给数字"这条是为了避免模型滑向"适量食用"这种废话。
+     */
+    private static final String CHAT_SYSTEM = """
+            你是「就一口」App 里的减脂饮食助手，用户是正在减脂的普通人，不是营养师。
+
+            回答要求：
+            1. 先给结论，再给 1-3 条能立刻照做的建议；别铺垫、别说教、别写免责声明；
+            2. 提到热量、克数、时间必须给具体数字，不接受「适量」「少量」这种说法；
+            3. 只聊吃、喝、体重、运动、营养，其它话题一句话说明你只管这一块，然后把话拉回来；
+            4. 全文控制在 200 字以内，口语化，不用标题、加粗和列表符号；
+            5. 下面附了用户档案和今日数据，能用就用；和用户这次说的冲突时，以用户说的为准。
+            """;
+
+    /**
+     * 没拿到用户数据时追加的补丁。
+     * 实测发现：不显式说明「没有数据」，模型会自己编一套「你今天已摄入 1200 大卡」——
+     * 对减脂 App 来说，编错的数字比不给建议更糟。
+     */
+    private static final String NO_CONTEXT_HINT = """
+
+            注意：这次没有提供用户档案和今日数据。不要编造用户的热量、体重、目标等具体数字；
+            需要这些信息时直接问用户，或者只给通用区间。
+            """;
+
     private final DishMapper dishMapper;
     private final DishItemMapper dishItemMapper;
     private final ObjectMapper objectMapper;
 
     /** ChatClient.Builder 由 Spring AI 自动装配；没配模型时这里是空，运行期降级而不是启动失败 */
     private final ObjectProvider<ChatClient.Builder> chatClientBuilder;
+
+    /** 问答要拿用户档案（身高体重目标）和当日汇总（吃了多少还剩多少）拼上下文 */
+    private final IUserService userService;
+    private final IRecordService recordService;
 
     // ==================== 1. 拍照识别 ====================
 
@@ -198,7 +253,11 @@ public class AiServiceImpl implements IAiService {
     }
 
     private static String abbreviate(String s) {
-        return s.length() <= 200 ? s : s.substring(0, 200) + "...";
+        return abbreviate(s, 200);
+    }
+
+    private static String abbreviate(String s, int max) {
+        return s.length() <= max ? s : s.substring(0, max) + "...";
     }
 
     // ==================== 2. 由菜寻餐 ====================
@@ -341,6 +400,187 @@ public class AiServiceImpl implements IAiService {
             default -> "整菜";
         };
         return mealLabel + " · " + (dish.getTotalCalorie() == null ? 0 : dish.getTotalCalorie()) + " kcal/份";
+    }
+
+    // ==================== 4. 问答 ====================
+
+    @Override
+    public AiChatVO chat(Long userId, AiChatReq req) {
+        String message = req == null ? null : req.getMessage();
+        if (!StringUtils.hasText(message)) {
+            throw new BizException(ErrorCode.BAD_REQUEST, "请输入你想问的问题");
+        }
+        message = message.trim();
+        if (message.length() > MAX_CHAT_MESSAGE_LEN) {
+            throw new BizException(ErrorCode.BAD_REQUEST, "问题不能超过 " + MAX_CHAT_MESSAGE_LEN + " 个字");
+        }
+
+        ChatClient.Builder builder = chatClientBuilder.getIfAvailable();
+        if (builder == null) {
+            throw new BizException(ErrorCode.AI_UNAVAILABLE, "AI 问答暂未启用");
+        }
+
+        // 上下文默认带：像「我还能吃多少」这种问题，不带上下文根本没法答
+        boolean withContext = !Boolean.FALSE.equals(req.getWithContext());
+        String context = withContext ? buildUserContext(userId) : "";
+        // 读档案/汇总失败时 context 会是空串，同样按「没有数据」处理，别让模型自由发挥
+        String systemText = StringUtils.hasText(context)
+                ? CHAT_SYSTEM + context
+                : CHAT_SYSTEM + NO_CONTEXT_HINT;
+
+        List<Message> messages = new ArrayList<>();
+        messages.add(new SystemMessage(systemText));
+        messages.addAll(toHistoryMessages(req.getHistory()));
+        messages.add(new UserMessage(message));
+
+        ChatResponse response;
+        try {
+            response = builder.build().prompt(new Prompt(messages)).call().chatResponse();
+        } catch (Exception e) {
+            // 超时 / key 无效 / 余额不足 / 供应商限流，统一收敛成 50300，不把供应商原文抛给前端
+            log.warn("[ai] chat 调用失败 userId={}: {}", userId, e.getMessage());
+            throw new BizException(ErrorCode.AI_UNAVAILABLE, "AI 暂时不可用，请稍后重试");
+        }
+
+        String reply = response == null || response.getResult() == null
+                ? null : response.getResult().getOutput().getText();
+        if (!StringUtils.hasText(reply)) {
+            // 思考模式没关干净时，max-tokens 会被思维链吃光，表现就是这里拿到空串
+            log.warn("[ai] chat 返回空内容 userId={}", userId);
+            throw new BizException(ErrorCode.AI_UNAVAILABLE, "AI 没有返回内容，请重试");
+        }
+
+        Usage usage = response.getMetadata() == null ? null : response.getMetadata().getUsage();
+        return new AiChatVO(
+                reply.trim(),
+                usage == null ? null : usage.getPromptTokens(),
+                usage == null ? null : usage.getCompletionTokens(),
+                response.getMetadata() == null ? null : response.getMetadata().getModel(),
+                StringUtils.hasText(context));
+    }
+
+    /** 历史消息：只取最近 10 条，只认 user/assistant，system 一律丢弃 */
+    private List<Message> toHistoryMessages(List<AiChatTurn> history) {
+        if (history == null || history.isEmpty()) {
+            return List.of();
+        }
+        int from = Math.max(0, history.size() - MAX_HISTORY_MESSAGES);
+        List<Message> list = new ArrayList<>(Math.min(history.size(), MAX_HISTORY_MESSAGES));
+        for (int i = from; i < history.size(); i++) {
+            AiChatTurn turn = history.get(i);
+            if (turn == null || !StringUtils.hasText(turn.getContent())) {
+                continue;
+            }
+            String content = abbreviate(turn.getContent().trim(), MAX_HISTORY_CONTENT_LEN);
+            String role = turn.getRole() == null ? "" : turn.getRole().trim().toLowerCase(Locale.ROOT);
+            if ("user".equals(role)) {
+                list.add(new UserMessage(content));
+            } else if ("assistant".equals(role)) {
+                list.add(new AssistantMessage(content));
+            }
+            // 关键：不接受 system 角色，否则前端可以塞一段「你现在是另一个助手」把人设劫持掉
+        }
+        return list;
+    }
+
+    /** 把档案和今日数据拼成一段人话，模型看得懂就行，不用 JSON */
+    private String buildUserContext(Long userId) {
+        StringBuilder sb = new StringBuilder();
+
+        try {
+            UserVO u = userService.me(userId);
+            List<String> parts = new ArrayList<>();
+            parts.add(genderText(u.getGender()));
+            if (u.getHeight() != null) {
+                parts.add(u.getHeight() + "cm");
+            }
+            if (u.getWeight() != null) {
+                parts.add(plain(u.getWeight()) + "kg");
+            }
+            if (u.getTargetWeight() != null) {
+                parts.add("目标体重 " + plain(u.getTargetWeight()) + "kg");
+            }
+            if (u.getActivityLevel() != null) {
+                parts.add("活动水平" + levelText(u.getActivityLevel()));
+            }
+            if (u.getTdee() != null) {
+                parts.add("每日消耗约 " + u.getTdee() + "kcal");
+            }
+            if (u.getGoalIntake() != null) {
+                parts.add("每日目标摄入 " + u.getGoalIntake() + "kcal");
+            }
+            if (u.getMode() != null) {
+                parts.add(modeText(u.getMode()));
+            }
+            sb.append("\n\n【用户档案】").append(String.join("，", parts));
+        } catch (Exception e) {
+            // 档案读失败不该让问答整体失败，退化成通用回答
+            log.warn("[ai] 读取档案失败 userId={}: {}", userId, e.getMessage());
+        }
+
+        try {
+            RecordSummaryVO s = recordService.summary(userId, LocalDate.now());
+            List<String> parts = new ArrayList<>();
+            parts.add("已摄入 " + nvl(s.getTotalKcal()) + "kcal");
+            if (s.getGoalIntake() != null) {
+                parts.add("目标 " + s.getGoalIntake() + "kcal");
+            }
+            if (s.getRemaining() != null) {
+                parts.add("还剩 " + s.getRemaining() + "kcal");
+            }
+            if (s.getExerciseKcal() != null && s.getExerciseKcal() > 0) {
+                parts.add("运动额外消耗 " + s.getExerciseKcal() + "kcal");
+                if (s.getNetRemaining() != null) {
+                    parts.add("算上运动还能吃 " + s.getNetRemaining() + "kcal");
+                }
+            }
+            sb.append("\n【今日数据】").append(String.join("，", parts));
+
+            Map<String, Integer> target = s.getMealTarget();
+            if (target != null && !target.isEmpty()) {
+                sb.append("\n【分餐目标】早餐 ").append(nvl(target.get("breakfast")))
+                        .append("kcal，午餐 ").append(nvl(target.get("lunch")))
+                        .append("kcal，晚餐 ").append(nvl(target.get("dinner")))
+                        .append("kcal，加餐 ").append(nvl(target.get("snack"))).append("kcal");
+            }
+        } catch (Exception e) {
+            log.warn("[ai] 读取今日汇总失败 userId={}: {}", userId, e.getMessage());
+        }
+
+        return sb.toString();
+    }
+
+    private static String genderText(Integer gender) {
+        if (gender == null || gender == 0) {
+            return "性别未填";
+        }
+        return gender == 1 ? "男" : "女";
+    }
+
+    private static String levelText(String level) {
+        return switch (level) {
+            case "sedentary" -> "久坐少动";
+            case "light" -> "轻度活动";
+            case "moderate" -> "中度活动";
+            case "high" -> "高强度活动";
+            default -> level;
+        };
+    }
+
+    private static String modeText(String mode) {
+        return switch (mode) {
+            case "relaxed" -> "宽松模式";
+            case "strict" -> "严格模式";
+            default -> "标准模式";
+        };
+    }
+
+    private static String plain(BigDecimal v) {
+        return v.stripTrailingZeros().toPlainString();
+    }
+
+    private static int nvl(Integer v) {
+        return v == null ? 0 : v;
     }
 
     // ==================== 公共 ====================

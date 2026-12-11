@@ -2,6 +2,8 @@ package com.jiuyikou.controller;
 
 import com.jiuyikou.common.Result;
 import com.jiuyikou.common.UserContext;
+import com.jiuyikou.dto.AiChatReq;
+import com.jiuyikou.dto.AiChatVO;
 import com.jiuyikou.dto.AiScanVO;
 import com.jiuyikou.dto.MatchByDishReq;
 import com.jiuyikou.dto.MatchByFoodReq;
@@ -22,10 +24,10 @@ import org.springframework.web.multipart.MultipartFile;
 /**
  * AI 接口
  *
- * 三个能力里只有 scan 依赖多模态大模型（需要配 AI_API_KEY），
+ * 四个能力里 scan 和 chat 依赖大模型（需要配 AI_API_KEY），
  * 两个 match 走数据库规则检索，没 key 也能用。
  */
-@Tag(name = "AI 能力", description = "拍照识别 / 由菜寻餐 / 由餐寻菜")
+@Tag(name = "AI 能力", description = "拍照识别 / 由菜寻餐 / 由餐寻菜 / 问答")
 @RestController
 @RequestMapping("/api/v1/ai")
 @RequiredArgsConstructor
@@ -51,5 +53,12 @@ public class AiController {
     @PostMapping("/match-by-dish")
     public Result<MatchDishListVO> matchByDish(@RequestBody MatchByDishReq req) {
         return Result.ok(new MatchDishListVO(aiService.matchByDish(req == null ? null : req.getKeyword())));
+    }
+
+    @Operation(summary = "AI 问答（同步）：默认注入档案与今日数据")
+    @PostMapping("/chat")
+    public Result<AiChatVO> chat(@RequestBody(required = false) AiChatReq req) {
+        // 同样不写 required=true：空 body 交给 service 抛 40000「请输入你想问的问题」
+        return Result.ok(aiService.chat(UserContext.userId(), req));
     }
 }

@@ -632,7 +632,8 @@ Authorization: Bearer <accessToken>
 
 ### 4.8 AI
 
-> 三个接口均走 Spring AI，超时/不可用返回 `50300`，前端按对应场景降级（见第 6 章）。
+> `scan` 与 `chat` 依赖大模型，超时/不可用返回 `50300`，前端按对应场景降级（见第 6 章）；
+> 两个 `match` 是数据库规则检索，没配 key 也能用。
 
 #### 4.8.1 拍照识别
 
@@ -666,6 +667,48 @@ Authorization: Bearer <accessToken>
 ```
 
 响应 data：`MatchResult.dishes`（见 3.8）。前端渲染餐食卡片：点卡片记入（食用勾选弹窗）、「＋ 加清单」（整菜加入购物清单）。
+
+#### 4.8.4 AI 问答
+
+`POST /api/v1/ai/chat`
+
+请求：
+
+```json
+{
+  "message": "我今天还能吃多少？",
+  "history": [
+    { "role": "user", "content": "早饭吃了两个鸡蛋" },
+    { "role": "assistant", "content": "两个鸡蛋约 140 kcal，蛋白质 12 克左右。" }
+  ],
+  "withContext": true
+}
+```
+
+| 字段 | 必填 | 说明 |
+|---|---|---|
+| message | 是 | 1–500 字；空 body 或全空白返回 `40000 请输入你想问的问题` |
+| history | 否 | 按时间正序，服务端只取最近 10 条，单条超 300 字截断；`role` 只认 `user`/`assistant` |
+| withContext | 否 | 默认 `true`：注入档案与当日汇总；传 `false` 则不注入 |
+
+响应 data：
+
+```json
+{
+  "reply": "今天还能吃 1920 kcal，一口都还没动……",
+  "promptTokens": 262,
+  "completionTokens": 74,
+  "model": "deepseek-flash",
+  "contextUsed": true
+}
+```
+
+实现口径：
+
+- 注入的上下文包括性别/身高/体重/目标体重/活动水平/TDEE/目标摄入/执行模式，以及当日已摄入、剩余、运动消耗、分餐目标；
+- `contextUsed=false` 表示本次确实没注入（`withContext=false`，或读档案/汇总失败降级），此时系统提示词会明确要求模型不得编造用户数字；
+- `role=system` 会被丢弃，防止前端通过 history 劫持人设；
+- token 用量原样返回，供后续额度统计使用；调用失败（超时/限流/余额不足/key 无效）统一 `50300`。
 
 ---
 
