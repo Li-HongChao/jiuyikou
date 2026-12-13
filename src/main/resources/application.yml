@@ -12,3 +12,12 @@ spring:
 
 server:
   port: 8080
+
+# 微信小程序登录（个人主体：code2session 可用，手机号快捷验证不可用）
+app:
+  login:
+    wechat:
+      # appid 不是秘密，直接给默认值；换小程序时设 WECHAT_APPID 覆盖
+      appid: ${WECHAT_APPID:wx288b4b8381773275}
+      # AppSecret 只从本机环境变量读，仓库与配置里不放真值，也不打日志
+      secret: ${APP_SECRET:}

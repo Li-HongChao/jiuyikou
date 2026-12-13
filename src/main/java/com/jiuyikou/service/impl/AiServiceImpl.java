@@ -366,6 +366,8 @@ public class AiServiceImpl implements IAiService {
             int kcal = (int) Math.round(food.getKcalPer100g() * grams / 100.0);
             item.setKcal(clamp(kcal, 0, 5000));
             item.setKcalSource("db");
+            // 匹配到的那条食材直接把 id 透出去，前端拿它就能提交记录，不用再按名字猜一次
+            item.setFoodId(food.getId());
         }
     }
 
@@ -580,11 +582,16 @@ public class AiServiceImpl implements IAiService {
 
         List<MatchDishVO> result = new ArrayList<>(dishes.size());
         for (Dish dish : dishes) {
-            List<AiItemVO> items = itemMap.getOrDefault(dish.getId(), List.of()).stream()
-                    .map(i -> new AiItemVO(i.getFoodName(),
-                            i.getWeightG() == null ? 0 : i.getWeightG(),
-                            i.getKcal() == null ? 0 : i.getKcal()))
-                    .toList();
+            // 菜品明细的 foodId 本来就存在 t_dish_item 里（做菜谱时按食材库录的），顺手带出去，
+            // 前端「记入」时可以直接提交，不用再按菜名反查一次
+            List<AiItemVO> items = new ArrayList<>();
+            for (DishItem i : itemMap.getOrDefault(dish.getId(), List.of())) {
+                AiItemVO vo = new AiItemVO(i.getFoodName(),
+                        i.getWeightG() == null ? 0 : i.getWeightG(),
+                        i.getKcal() == null ? 0 : i.getKcal());
+                vo.setFoodId(i.getFoodId());
+                items.add(vo);
+            }
             result.add(new MatchDishVO(
                     String.valueOf(dish.getId()),
                     dish.getDishName(),
