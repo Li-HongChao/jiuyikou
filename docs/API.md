@@ -1,7 +1,12 @@
-# 就一口 · API 接口文档 v1.2
+# 就一口 · API 接口文档 v1.5
 
 > 三端共用接口契约（微信小程序 / H5 / App，均基于 uni-app + Vue3）。
-> 本文档为前后端**并行开发合同**：前端按本文档字段渲染与 mock，后端按本文档实现，联调时以本文档为准，偏差即缺陷。
+> 本文档混了两类内容，读之前先分清：
+>
+> - **已实现**：后端代码里有、实测通过，字段以本文档为准；
+> - **设计稿**：标了「实现状态：未实现」的章节，是当初的设计意图，后端**没有**对应接口，照着写必踩空。
+>
+> 两者冲突时**以代码为准**——`controller/` 下的路由注解和 `dto/` 下的 VO 是第一信源。v1.4 之后本文档长期滞后于代码，2026-12-14 做过一次校正：修正 `/records` → `/record` 的路径与 `Record` 字段名，并把 `/home/overview`、`/trend` 两个从未实现的聚合接口降级为设计稿说明。
 
 ## 目录
 
@@ -303,6 +308,7 @@ Authorization: Bearer <accessToken>
 | items[].grams | int | 估算可食部克重，0–3000 |
 | items[].kcal | int | 库里匹配到的按「每 100g 热量 × 克重」算；没匹配到用模型估值，0–5000 |
 | items[].kcalSource | string | `db` / `ai`；`ai` 表示估算值，前端应加淡色提示 |
+| items[].foodId | long | 匹配到的食材 ID（公共或本人的个人食材）；**为空**表示库里确实没有这类食物，前端不可静默新建，必须让用户确认（相近食材 / 新建个人食材 / 忽略） |
 | total | int | 服务端求和（不采用模型输出的合计） |
 | tip | string | 模型给的一句建议，≤ 30 字 |
 | verdict | object | 服务端规则结论；**未识别出食物、未设目标或计算异常时为 `null`**（未识别出食物时也不要解读成「0 kcal」） |
@@ -476,44 +482,25 @@ Authorization: Bearer <accessToken>
 
 ---
 
-### 4.3 首页聚合（1 次调用出整页）
+### 4.3 首页聚合（前端合成，后端无此接口）
 
-`GET /api/v1/home/overview`
+> **实现状态：本节为设计稿，未实现。** 后端不存在 `/api/v1/home/overview`，首页数据由前端并发调用下面 4 个接口合成。不做聚合接口的理由：这几个数据源在记录页、我的页也要单独用，聚合接口等于把同一套逻辑写两遍；实测 4 个并发请求在本机合计不到 100ms，不值得为省 3 次往返引入重复代码。
 
-查询参数：无（默认当天）。支持 `?date=2026-10-20` 查看历史某天。
+**合成口径**
 
-响应 data：
+| 首页展示项 | 来源接口 | 取哪个字段 |
+|---|---|---|
+| 已摄入 | `GET /api/v1/record/summary` | `totalKcal` |
+| 目标 | 同上 | `goalIntake`（为空即未完善档案） |
+| 运动消耗 | 同上 | `exerciseKcal` |
+| 还可吃 | 同上 | `netRemaining`（**已含运动抵扣**） |
+| 三餐目标 | 同上 | `mealTarget`（`{breakfast, lunch, dinner, snack}`） |
+| 三餐已吃 | `GET /api/v1/record?date=` | 前端按 `mealType` 分组求和 |
+| 今日运动列表 | `GET /api/v1/sport?date=` | 直接取数组 |
+| 昵称 / 头像 | `GET /api/v1/auth/me` | 用户简要信息 |
+| 今日记录次数 | 前端计算 | 饮食数组长度 + 运动数组长度 |
 
-```json
-{
-  "date": "2026-10-20",
-  "intake": 1570,
-  "goal": 1800,
-  "burn": 150,
-  "left": 380,
-  "recordCount": 6,
-  "meals": {
-    "breakfast": { "intake": 430, "target": 500 },
-    "lunch":     { "intake": 650, "target": 700 },
-    "dinner":    { "intake": 340, "target": 600 },
-    "snack":     { "intake": 150, "target": 300 }
-  },
-  "exercises": [
-    { "id": 9002, "name": "跑步", "minutes": 30, "kcal": 150 }
-  ],
-  "recentRecords": [
-    { "id": 9001, "type": "meal", "meal": "lunch", "name": "宫保鸡丁", "kcal": 700, "time": "12:30" }
-  ]
-}
-```
-
-| 字段 | 说明 |
-|---|---|
-| intake / goal / burn / left | 热量环四值；`left = goal − intake + burn` |
-| recordCount | 今日记录数（饮食条数 + 运动条数，即"今日记录 N 次"） |
-| meals | 三餐进度（含加餐），intake 超 target 前端显示橙色进度条 |
-| exercises | 今日运动列表（供"今日运动"卡片） |
-| recentRecords | 最近 5 条（首页"最近记录"卡片，点击进编辑） |
+**注意**：`left` 必须用 `summary.netRemaining`，不要自己算 `goal − intake + burn`。两者在运动记录有偏差时会不一致，导致首页和记录页数字打架。
 
 ---
 
@@ -521,44 +508,98 @@ Authorization: Bearer <accessToken>
 
 #### 4.4.1 按日查询
 
-`GET /api/v1/records?date=2026-10-20`
+`GET /api/v1/record?date=2026-12-14`
 
-响应 data：
+- 路径是**单数 `/record`**，不是 `/records`。
+- `date` 可省略，默认今天。
+- **返回 data 直接是 `RecordVO` 数组**，没有 `{date, mealTarget, records}` 这层包装。`mealTarget` 在 `/record/summary` 里，不在这。
 
 ```json
-{
-  "date": "2026-10-20",
-  "mealTarget": { "breakfast": 500, "lunch": 700, "dinner": 600, "snack": 300 },
-  "records": [ /* Record 数组，meal 类型在前按餐次分组，exercise 在后 */ ]
-}
+[
+  {
+    "id": 22,
+    "recordDate": "2026-12-14",
+    "recordTime": "12:30:00",
+    "mealType": "lunch",
+    "snackTag": null,
+    "name": "鸡胸肉",
+    "totalKcal": 200,
+    "items": [
+      { "foodId": 7, "foodName": "鸡胸肉", "weightG": 150, "kcal": 200 }
+    ],
+    "imageUrl": null
+  }
+]
 ```
+
+`RecordVO` 字段：`id / recordDate / recordTime / mealType / snackTag / name / totalKcal / items / imageUrl`。**不是** `date / meal / kcal`。
+
+> 运动记录不在这里，走 4.6（`/api/v1/sport`）。饮食与运动是两套表、两套接口。早期设计曾想在 `Record` 里用 `type` 字段混装两者，**未采纳**。
 
 #### 4.4.2 新增记录
 
-`POST /api/v1/records`
+`POST /api/v1/record`
 
-请求：`Record` 对象（不含 id/createdAt）。**后端负责**：
-- `type=exercise` 时按 `met × 体重 × minutes/60` 计算 kcal（若前端传了 kcal 以后端计算为准）
-- 校验 meal 枚举、date 合法性
-- 可选 `imageUrl`：把 `POST /ai/scan` 返回的 imageUrl 原样带上即可。服务端只接受本服务签发的 `/api/v1/file/meal/...` 路径，外链、相对路径、超长串一律静默丢弃（不影响记录创建），避免把任意外部地址写进库
+请求体 `RecordCreateReq`——明细只传食材 ID + 克重，热量由后端算：
 
-响应 data：完整 `Record`（含 id、imageUrl）。
+```json
+{
+  "recordDate": "2026-12-14",
+  "recordTime": "12:30:00",
+  "mealType": "lunch",
+  "snackTag": null,
+  "name": "鸡胸肉",
+  "imageUrl": "/api/v1/file/meal/202612/3/eecd924544ba4ff3bceecea279f0fb97.jpg",
+  "items": [ { "foodId": 7, "weightG": 150 } ]
+}
+```
+
+后端负责：
+- 按 `t_food.kcalPer100g × weightG / 100` 逐项算热量再求和，**前端传的热量一律忽略**
+- 校验 `mealType ∈ {breakfast, lunch, dinner, snack}`，日期不允许未来
+- `items` 必填、1~50 项；`weightG` 1~5000
+- 可选 `imageUrl`：把 `POST /ai/scan` 返回的 imageUrl 原样带上即可。服务端只接受本服务签发的 `/api/v1/file/meal/...` 路径，外链、相对路径、超长串一律**静默丢弃**（不影响记录创建）
+
+响应 data：完整 `RecordVO`（含 id、imageUrl、items）。
 
 #### 4.4.3 修改记录
 
-`PUT /api/v1/records/{id}`
+`PUT /api/v1/record/{id}`
 
-请求：部分字段（如修改子项热量后重算的 kcal、运动类型/时长、餐次）。运动换项目传 `{ "name": "跳绳", "exercise": { "met": 11.0, "minutes": 30 } }`，kcal 后端按新 MET 重算。
+请求：**整条替换明细**（`items` 全量传，不是增量）。日期不可改，传 `recordDate` 无效。
 
-响应 data：更新后完整 `Record`。
+响应 data：更新后完整 `RecordVO`。
 
 #### 4.4.4 删除记录
 
-`DELETE /api/v1/records/{id}`
+`DELETE /api/v1/record/{id}`
 
-响应 data：`null`。删除后前端本地刷新（首页 overview / 记录页）。
+响应 data：`null`。逻辑删除。删除后前端刷新 `summary` 与记录列表。
 
-#### 4.4.5 餐食图访问
+#### 4.4.5 当日汇总
+
+`GET /api/v1/record/summary?date=2026-12-14`
+
+响应 data（`RecordSummaryVO`）：
+
+```json
+{
+  "date": "2026-12-14",
+  "totalKcal": 200,
+  "exerciseKcal": 0,
+  "goalIntake": 1920,
+  "mealTarget": { "breakfast": 457, "lunch": 640, "dinner": 549, "snack": 274 },
+  "remaining": 1720,
+  "netRemaining": 1720,
+  "progress": 0.10
+}
+```
+
+- `remaining = goalIntake − totalKcal`
+- `netRemaining = goalIntake − totalKcal + exerciseKcal`（首页"还可吃"用这个）
+- 档案不完整（无 `goalIntake`）时，`goalIntake / remaining / netRemaining / progress / mealTarget` 均为 `null`
+
+#### 4.4.6 餐食图访问
 
 `GET /api/v1/file/meal/{yyyyMM}/{userId}/{32位hex}.jpg`
 
@@ -640,21 +681,21 @@ Authorization: Bearer <accessToken>
 
 ---
 
-### 4.7 趋势（聚合）
+### 4.7 趋势（前端合成，后端无此接口）
 
-`GET /api/v1/trend?range=7`
+> **实现状态：本节为设计稿，未实现。** 后端不存在 `/api/v1/trend`。
 
-响应 data：
+合成方式：
 
-```json
-{
-  "range": 7,
-  "weights": [ { "date": "10-13", "weight": 62.8 } ],
-  "intake":  [ { "date": "10-13", "kcal": 1680 } ]
-}
-```
+| 图 | 数据来源 | 取法 |
+|---|---|---|
+| 体重折线 | `GET /api/v1/body?range=7` | 见 4.6.1，直接返回 `{range, list:[{date, weight}]}` |
+| 摄入柱状 | 逐日 `GET /api/v1/record/summary?date=YYYY-MM-DD` | 取 `totalKcal` |
+| 运动柱状（可选） | 逐日 `GET /api/v1/sport?date=YYYY-MM-DD` | 数组求和 |
 
-前端据此画柱状图（摄入）+ 折线图（体重）联动，切换 range 重新请求。
+**请求量**：7 天 = 7 次 summary；30 天 = 30 次，建议每批 5 个并发（实测 30 次合计约 1.2 秒）。90 天暂不做——90 次请求换来的信息量不值这个价，真需要时再补后端聚合接口。
+
+注意：某天没有任何记录时 `summary.totalKcal = 0`，画柱状要和"那天确实吃了 0"区分开，前端按日期对齐后缺口补 `null` 而不是 0。
 
 ---
 
@@ -673,7 +714,7 @@ Authorization: Bearer <accessToken>
   - `meal`：可选，默认 `lunch`（仅作场景标记，不影响识别）
   - `note`：可选，用户补充的图外信息，如「三格餐盘，每格 120ml」；超 200 字截断
 
-响应 data：`AIScanResult`（见 3.7）。前端渲染为**餐食级**识别卡片：食材明细勾选 + 份量系数（×1.0/1.5/2.0）→ 确认后 `POST /records`。
+响应 data：`AIScanResult`（见 3.7）。前端渲染为**餐食级**识别卡片：食材明细勾选 + 份量系数（×1.0/1.5/2.0）→ 确认后 `POST /record`。
 
 分工口径：
 
@@ -897,6 +938,7 @@ Authorization: Bearer <accessToken>
 
 | 版本 | 日期 | 说明 |
 |---|---|---|
+| v1.5 | 2026-12-14 | **契约校正（不改代码，只对齐文档与实现）**：`/records` → `/record`（单数）；`Record` 字段更正为 `recordDate/recordTime/mealType/totalKcal`；4.4.1 返回更正为 `RecordVO` 数组（无 `{date,mealTarget,records}` 包装）；新增 4.4.5 `/record/summary` 返回结构；`/home/overview`、`/trend` 标注为未实现的设计稿并给出前端合成口径；`AIScanResult.items` 补 `foodId` 说明；明确运动走 `/sport` 独立接口 |
 | v1.4 | 2026-12-12 | 拍照识别加 `imageUrl`（图存 OSS，服务端压缩长边 1280）；记录支持 `imageUrl` 入库；新增 `GET /api/v1/file/**` 图片代理出口；`/ai/chat` 问答接口 |
 | v1.2 | 2026-10-25 | 三端鉴权定稿：`wechat-login` 改为统一入口 `login`（`loginType` 分支）+ 新增 `sms-code`；User 补 `phone`（账号主标识，脱敏返回）；微信 openid 降为登录凭证（可空）；DB V3 迁移（openid 可空 + phone 唯一索引） |
 | v1.1 | 2026-10-21 | 数据库定稿同步：User 补 `gender/birthDate`；食材/菜品补营养素预留字段（返回 null）；`grams` 统一数值克；明确分表存储（饮食/运动）与聚合层；新增会员/AI 额度/AI 日志预留表说明 |
@@ -904,4 +946,4 @@ Authorization: Bearer <accessToken>
 
 ---
 
-*本文件为前后端开发契约，前端 mock 数据、后端实现均以本文档字段为准；字段调整须同步更新本文档并通知对端。*
+*本文件与代码不一致时，以 `controller/` 与 `dto/` 为准；发现偏差请直接改本文档并提交，别再让文档跑在前面。*
