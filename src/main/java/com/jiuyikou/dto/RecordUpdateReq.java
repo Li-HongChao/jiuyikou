@@ -44,14 +44,23 @@ public class RecordUpdateReq {
     private List<Item> items;
 
     /**
-     * 单条明细：只传食材ID与克重
+     * 单条明细：常规情况只传食材ID与克重。
+     * 菜品里有库中查不到的食材时，改传 foodName + estKcal（V1.6 起支持）。
      */
     @Data
     public static class Item {
 
-        /** 食材ID（公共或当前用户的个人食材） */
-        @NotNull(message = "食材ID不能为空")
+        /** 食材ID（公共或当前用户的个人食材）；为空表示未入库食材，走估算 */
         private Long foodId;
+
+        /** 食材名（foodId 为空时必填，作为明细快照） */
+        @Size(max = 64, message = "食材名不能超过 64 个字符")
+        private String foodName;
+
+        /** 估算热量 kcal，仅 foodId 为空时生效 */
+        @Min(value = 0, message = "估算热量不能为负")
+        @Max(value = 5000, message = "估算热量不能超过 5000")
+        private Integer estKcal;
 
         /** 克重 g（1~5000） */
         @NotNull(message = "克重不能为空")

@@ -29,4 +29,16 @@ public class DishItem {
     private Integer kcal;
 
     private Integer sortOrder;
+
+    /** 单位说明快照，如「1 个 ≈ 50g」，前端显示在食材名下方小字 */
+    private String unitDesc;
+
+    /** 克重来源：recipe = 菜谱原文给的；unit_conv = 由单位折算而来 */
+    private String weightSource;
+
+    /** 估算热量：kcalStatus=est 时才有值，否则为 null */
+    private Integer estKcal;
+
+    /** db = 食材库真实热量；est = 类别估算 */
+    private String kcalStatus;
 }

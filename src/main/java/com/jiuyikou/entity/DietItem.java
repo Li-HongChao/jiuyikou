@@ -46,4 +46,10 @@ public class DietItem {
 
     /** 排序 */
     private Integer sortOrder;
+
+    /**
+     * 热量来源：db = 按食材库算的；est = 该食材库中无条目，按类别估算。
+     * 前端对 est 项要显示「估算」标记。
+     */
+    private String kcalSource;
 }

@@ -101,7 +101,7 @@ public class RecordServiceImpl implements IRecordService {
         int totalKcal = 0;
         for (int i = 0; i < req.getItems().size(); i++) {
             RecordCreateReq.Item it = req.getItems().get(i);
-            DietItem item = buildItem(userId, it.getFoodId(), it.getWeightG(), it.getSortOrder(), i);
+            DietItem item = buildItem(userId, it.getFoodId(), it.getFoodName(), it.getEstKcal(), it.getWeightG(), it.getSortOrder(), i);
             totalKcal += item.getKcal();
             items.add(item);
         }
@@ -144,7 +144,7 @@ public class RecordServiceImpl implements IRecordService {
         int totalKcal = 0;
         for (int i = 0; i < req.getItems().size(); i++) {
             RecordUpdateReq.Item it = req.getItems().get(i);
-            DietItem item = buildItem(userId, it.getFoodId(), it.getWeightG(), it.getSortOrder(), i);
+            DietItem item = buildItem(userId, it.getFoodId(), it.getFoodName(), it.getEstKcal(), it.getWeightG(), it.getSortOrder(), i);
             totalKcal += item.getKcal();
             items.add(item);
         }
@@ -324,9 +324,32 @@ public class RecordServiceImpl implements IRecordService {
      * 1. 食材必须存在且启用；
      * 2. 个人食材必须归当前用户所有（不能引用他人的个人食材）。
      *
-     * 热量 = round(kcalPer100g × 克重 / 100)，作为快照落库。
+     * 热量 = round(kcalPer100g × 克重 × 食部 / 100)，作为快照落库。
+     * foodId 为空时走估算分支：只收调用方带过来的 estKcal，标 kcal_source='est'。
+     * 这样菜品里「库中没有的食材」也能进记录，不会因为一个调料缺条目就整条录不进去。
      */
-    private DietItem buildItem(Long userId, Long foodId, Integer weightG, Integer sortOrder, int index) {
+    private DietItem buildItem(Long userId, Long foodId, String foodName, Integer estKcal,
+                               Integer weightG, Integer sortOrder, int index) {
+
+        if (foodId == null) {
+            String name = foodName == null ? null : foodName.trim();
+            if (name == null || name.isEmpty()) {
+                throw new BizException(ErrorCode.BAD_REQUEST,
+                        "食材ID与食材名不能同时为空");
+            }
+            if (estKcal == null) {
+                throw new BizException(ErrorCode.BAD_REQUEST,
+                        "食材「" + name + "」未入库，需同时提交估算热量 estKcal");
+            }
+            DietItem est = new DietItem();
+            est.setFoodName(name);
+            est.setWeightG(weightG);
+            est.setKcal(estKcal);
+            est.setSortOrder(sortOrder != null ? sortOrder : index + 1);
+            est.setKcalSource("est");
+            return est;
+        }
+
         Food food = foodMapper.selectById(foodId);
         if (food == null || food.getIsEnable() == null || food.getIsEnable() != 1) {
             throw new BizException(ErrorCode.BAD_REQUEST,
@@ -343,17 +366,22 @@ public class RecordServiceImpl implements IRecordService {
         item.setFoodId(foodId);
         item.setFoodName(food.getFoodName());
         item.setWeightG(weightG);
-        item.setKcal(computeKcal(food.getKcalPer100g(), weightG));
+        item.setKcal(computeKcal(food.getKcalPer100g(), food.getEdibleRatio(), weightG));
         item.setSortOrder(sortOrder != null ? sortOrder : index + 1);
+        item.setKcalSource("db");
         return item;
     }
 
-    /** 热量计算：kcal/100g × 克重 / 100，四舍五入取整 */
-    private int computeKcal(Integer kcalPer100g, Integer weightG) {
+    /**
+     * 热量计算：kcal/100g（可食部）× 毛重 × 可食部比例 / 100，四舍五入取整。
+     * 用户录入的克重按毛重理解；历史食材没有 edible_ratio，按 1 处理。
+     */
+    private int computeKcal(Integer kcalPer100g, BigDecimal edibleRatio, Integer weightG) {
         if (kcalPer100g == null || weightG == null) {
             return 0;
         }
-        return Math.round(kcalPer100g * weightG / 100.0f);
+        float ratio = edibleRatio == null ? 1f : edibleRatio.floatValue();
+        return Math.round(kcalPer100g * weightG * ratio / 100.0f);
     }
 
     /** 记录名称：优先用传入值，为空则取第一个食材名 */

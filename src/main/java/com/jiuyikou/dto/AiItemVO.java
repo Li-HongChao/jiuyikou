@@ -33,8 +33,28 @@ public class AiItemVO {
      */
     private Long foodId;
 
+    /**
+     * 单位说明，如「1 个 ≈ 50g」。
+     * 菜谱原文只写「鸡蛋 1 个」时，克重是折算出来的，
+     * 前端要在食材名下方用小字说明这个「1 个」按多少克算，否则用户不知道 50g 从哪来。
+     */
+    private String unitDesc;
+
+    /** db = 库里查到的真实热量；est = 按类别估算（该食材库中无条目） */
+    private String kcalStatus;
+
+    /** 估算热量，仅 kcalStatus=est 时有值；用户确认菜品时作为 estKcal 提交 */
+    private Integer estKcal;
+
+    /** 克重来源：recipe = 菜谱原文给的；unit_conv = 由「1 个」这类单位折算而来 */
+    private String weightSource;
+
     /** 保留 3 参构造：菜品明细那条链路不需要 kcalSource，不想为了加字段改一堆调用点 */
     public AiItemVO(String name, Integer grams, Integer kcal) {
-        this(name, grams, kcal, null, null);
+        this(name, grams, kcal, null, null, null, null, null, null);
+    }
+
+    public AiItemVO(String name, Integer grams, Integer kcal, String kcalSource, Long foodId) {
+        this(name, grams, kcal, kcalSource, foodId, null, null, null, null);
     }
 }

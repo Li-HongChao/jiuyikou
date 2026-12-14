@@ -39,6 +39,20 @@ public class Food {
     @TableField("fat_per_100g")
     private BigDecimal fatPer100g;
 
+    /**
+     * 可食部比例（0~1）。中国食物成分表的热量以「每 100g 可食部」为准：
+     * 香蕉去皮 0.56、鸡蛋去壳 0.88、带壳核桃 0.43。
+     * null 表示无需折算（按 1 处理），用户录入的克重按毛重理解。
+     */
+    @TableField("edible_ratio")
+    private BigDecimal edibleRatio;
+
+    /** 数据来源：CN_FCT 中国食物成分表 / MANUAL 人工录入 / MANUAL_EST 人工估算 */
+    private String dataSource;
+
+    /** 来源引用（中国食物成分表 food id） */
+    private String sourceRef;
+
     private String displayUnit;
 
     private String imageUrl;

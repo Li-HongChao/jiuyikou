@@ -270,12 +270,19 @@ public class AiServiceImpl implements IAiService {
                 ? "请识别这张照片里的食物。用户补充：" + abbreviate(note.trim(), 200)
                 : "请识别这张照片里的食物。";
 
-        ChatResponse response = builder.build()
-                .prompt()
-                .system(SCAN_SYSTEM)
-                .user(u -> u.text(text).media(mime, image))
-                .call()
-                .chatResponse();
+        ChatResponse response;
+        try {
+            response = visionCall(builder, text, mime, image);
+        } catch (RuntimeException first) {
+            // Connection reset / 读超时这类抖动在长连接上不罕见，一次失败就抛 50300 等于让用户白拍一张。
+            // 只对"像网络问题"的异常重试：401、余额不足、内容审核拒绝重试也没用，只会再烧一次钱。
+            if (!isRetryable(first)) {
+                throw first;
+            }
+            log.warn("[ai] scan 首次调用失败（{}），600ms 后重试一次", rootMessage(first));
+            sleepQuietly(600);
+            response = visionCall(builder, text, mime, image);
+        }
 
         Usage usage = response == null || response.getMetadata() == null ? null : response.getMetadata().getUsage();
         if (usage != null) {
@@ -285,6 +292,59 @@ public class AiServiceImpl implements IAiService {
         }
         return response == null || response.getResult() == null
                 ? null : response.getResult().getOutput().getText();
+    }
+
+    /** 真正发请求的那一步，抽出来是为了让重试看着干净 */
+    private ChatResponse visionCall(ChatClient.Builder builder, String text, MimeType mime, ByteArrayResource image) {
+        return builder.build()
+                .prompt()
+                .system(SCAN_SYSTEM)
+                .user(u -> u.text(text).media(mime, image))
+                .call()
+                .chatResponse();
+    }
+
+    /**
+     * 判断异常值不值得重试。
+     *
+     * 判定依据是"链路断"而不是"业务错"：沿 cause 链往下找 IOException，
+     * 或消息里出现 connection reset / timed out / i/o error。
+     * 401、402（余额）、429（限流）、400（内容审核拒绝）都是 NonTransient 语义错误，
+     * 重试只会多花一次钱，必须原样抛出去。
+     */
+    private boolean isRetryable(Throwable t) {
+        for (Throwable c = t; c != null && c != c.getCause(); c = c.getCause()) {
+            if (c instanceof IOException) {
+                return true;
+            }
+            String m = c.getMessage();
+            if (m != null) {
+                String lower = m.toLowerCase();
+                if (lower.contains("connection reset") || lower.contains("timed out")
+                        || lower.contains("timeout") || lower.contains("i/o error")) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /** 取最内层的异常消息：外层通常是 Spring 的包装类名，对排查没意义 */
+    private String rootMessage(Throwable t) {
+        Throwable c = t;
+        while (c.getCause() != null && c.getCause() != c) {
+            c = c.getCause();
+        }
+        String m = c.getMessage();
+        return m == null ? c.getClass().getSimpleName() : abbreviate(m, 160);
+    }
+
+    private void sleepQuietly(long ms) {
+        try {
+            Thread.sleep(ms);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
     }
 
     /** 模型输出不可全信：先剥代码块，再按 JSON 解析，逐项做数值兜底 */
@@ -363,7 +423,9 @@ public class AiServiceImpl implements IAiService {
                 continue;
             }
             int grams = item.getGrams() == null ? 0 : item.getGrams();
-            int kcal = (int) Math.round(food.getKcalPer100g() * grams / 100.0);
+            // 模型给的是毛重，中国食物成分表的热量按「每 100g 可食部」算，中间要过一道可食部系数
+            BigDecimal ratio = food.getEdibleRatio() == null ? BigDecimal.ONE : food.getEdibleRatio();
+            int kcal = (int) Math.round(food.getKcalPer100g() * grams * ratio.doubleValue() / 100.0);
             item.setKcal(clamp(kcal, 0, 5000));
             item.setKcalSource("db");
             // 匹配到的那条食材直接把 id 透出去，前端拿它就能提交记录，不用再按名字猜一次
@@ -480,7 +542,9 @@ public class AiServiceImpl implements IAiService {
                 .eq(Dish::getIsEnable, 1)
                 .and(StringUtils.hasText(meal), w -> w.isNull(Dish::getCategory).or().eq(Dish::getCategory, meal))
                 .orderByAsc(Dish::getId)
-                .last("LIMIT 200");
+                // 菜品库已扩到 270+ 道，原来 200 的窗口会把后面的菜永久漏掉，
+                // 这里放到 1000 兜住全库，真正的排序在内存里按命中数做
+                .last("LIMIT 1000");
         List<Dish> dishes = dishMapper.selectList(wrapper);
         if (dishes.isEmpty()) {
             return List.of();
@@ -590,6 +654,10 @@ public class AiServiceImpl implements IAiService {
                         i.getWeightG() == null ? 0 : i.getWeightG(),
                         i.getKcal() == null ? 0 : i.getKcal());
                 vo.setFoodId(i.getFoodId());
+                vo.setUnitDesc(i.getUnitDesc());
+                vo.setWeightSource(i.getWeightSource());
+                vo.setKcalStatus(i.getKcalStatus());
+                vo.setEstKcal(i.getEstKcal());
                 items.add(vo);
             }
             result.add(new MatchDishVO(
