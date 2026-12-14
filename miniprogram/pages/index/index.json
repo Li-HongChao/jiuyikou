@@ -1,0 +1,9 @@
+{
+  "navigationStyle": "custom",
+  "enablePullDownRefresh": true,
+  "backgroundTextStyle": "dark",
+  "usingComponents": {
+    "kcal-ring": "/components/kcal-ring/index",
+    "ai-tip": "/components/ai-tip/index"
+  }
+}

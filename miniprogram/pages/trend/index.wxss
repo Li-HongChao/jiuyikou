@@ -1,0 +1,136 @@
+.tabs {
+  display: flex;
+  background: #fff;
+  border-radius: 20rpx;
+  padding: 8rpx;
+  margin-bottom: 24rpx;
+}
+
+.tab {
+  flex: 1;
+  text-align: center;
+  height: 72rpx;
+  line-height: 72rpx;
+  font-size: 27rpx;
+  color: var(--text2);
+  border-radius: 16rpx;
+}
+
+.tab.active {
+  background: var(--primary-bg);
+  color: var(--primary-dark);
+  font-weight: 600;
+}
+
+.card-head {
+  margin-bottom: 12rpx;
+}
+
+.chart {
+  width: 100%;
+  height: 400rpx;
+}
+
+.legend {
+  display: flex;
+  align-items: center;
+  gap: 8rpx;
+  margin-top: 12rpx;
+}
+
+.dot {
+  width: 14rpx;
+  height: 14rpx;
+  border-radius: 50%;
+  margin-left: 12rpx;
+}
+
+.dot.green {
+  background: var(--primary);
+}
+
+.dot.orange {
+  background: var(--orange);
+}
+
+.stat-grid {
+  display: flex;
+  gap: 14rpx;
+  margin-bottom: 24rpx;
+}
+
+.stat {
+  flex: 1;
+  background: #fff;
+  border-radius: 18rpx;
+  padding: 24rpx 8rpx;
+  text-align: center;
+}
+
+.stat-v {
+  display: block;
+  font-size: 32rpx;
+  font-weight: 700;
+}
+
+.stat-v.green {
+  color: var(--primary-dark);
+}
+
+.stat-v.orange {
+  color: var(--orange);
+}
+
+.stat-k {
+  display: block;
+  margin-top: 8rpx;
+  font-size: 19rpx;
+  color: var(--text3);
+}
+
+.day-row {
+  display: flex;
+  align-items: center;
+  height: 74rpx;
+  border-bottom: 1rpx solid var(--line);
+}
+
+.day-row:last-child {
+  border-bottom: none;
+}
+
+.day-label {
+  width: 130rpx;
+  font-size: 23rpx;
+  color: var(--text2);
+}
+
+.day-bar-wrap {
+  flex: 1;
+  height: 16rpx;
+  background: #F2F3F5;
+  border-radius: 999rpx;
+  overflow: hidden;
+  margin: 0 16rpx;
+}
+
+.day-bar {
+  height: 100%;
+  background: var(--primary);
+  border-radius: 999rpx;
+}
+
+.day-bar.over {
+  background: var(--orange);
+}
+
+.day-kcal {
+  width: 90rpx;
+  text-align: right;
+  font-size: 23rpx;
+}
+
+.foot {
+  text-align: center;
+  padding: 24rpx 0 30rpx;
+}

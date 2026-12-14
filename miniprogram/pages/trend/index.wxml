@@ -1,0 +1,59 @@
+<view class="page">
+  <view class="tabs">
+    <view
+      wx:for="{{ranges}}"
+      wx:key="*this"
+      class="tab {{range == item ? 'active' : ''}}"
+      data-range="{{item}}"
+      bindtap="switchRange"
+    >最近 {{item}} 天</view>
+  </view>
+
+  <view class="card">
+    <view class="row-between card-head">
+      <text class="t-title">每日摄入</text>
+      <text class="t-hint" wx:if="{{goalIntake}}">目标 {{goalIntake}} kcal</text>
+    </view>
+    <canvas type="2d" id="trend" class="chart"></canvas>
+    <view class="legend">
+      <text class="dot green"></text><text class="t-hint">达标</text>
+      <text class="dot orange"></text><text class="t-hint">超目标</text>
+    </view>
+  </view>
+
+  <view class="stat-grid">
+    <view class="stat">
+      <text class="stat-v">{{stats.avg}}</text>
+      <text class="stat-k">日均摄入 kcal</text>
+    </view>
+    <view class="stat">
+      <text class="stat-v green">{{stats.onGoal}}</text>
+      <text class="stat-k">达标天数</text>
+    </view>
+    <view class="stat">
+      <text class="stat-v orange">{{stats.over}}</text>
+      <text class="stat-k">超标天数</text>
+    </view>
+    <view class="stat">
+      <text class="stat-v">{{stats.days}}</text>
+      <text class="stat-k">有记录天数</text>
+    </view>
+  </view>
+
+  <view class="card">
+    <view class="card-head"><text class="t-title">每日明细</text></view>
+    <view wx:if="{{!days.length}}" class="t-hint">暂无数据</view>
+    <view wx:for="{{days}}" wx:key="date" class="day-row">
+      <text class="day-label">{{item.dayLabel}}</text>
+      <view class="day-bar-wrap">
+        <view
+          class="day-bar {{goalIntake && item.totalKcal > goalIntake ? 'over' : ''}}"
+          style="width: {{item.totalKcal ? (item.totalKcal / (goalIntake || 2000) * 100 > 100 ? 100 : item.totalKcal / (goalIntake || 2000) * 100) : 0}}%"
+        ></view>
+      </view>
+      <text class="day-kcal">{{item.totalKcal || '—'}}</text>
+    </view>
+  </view>
+
+  <view class="t-hint foot">数据按天逐条汇总（后端无区间统计接口）</view>
+</view>

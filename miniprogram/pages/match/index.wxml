@@ -1,0 +1,132 @@
+<view class="page">
+  <view class="tabs">
+    <view class="tab {{tab === 'dish' ? 'active' : ''}}" data-tab="dish" bindtap="switchTab">由菜寻餐</view>
+    <view class="tab {{tab === 'food' ? 'active' : ''}}" data-tab="food" bindtap="switchTab">由食材找菜</view>
+  </view>
+
+  <view class="meal-row">
+    <text class="meal-label">餐次</text>
+    <view class="chip-row">
+      <view
+        wx:for="{{mealOptions}}"
+        wx:key="code"
+        class="chip {{meal === item.code ? 'chip-on' : ''}}"
+        data-code="{{item.code}}"
+        bindtap="onPickMeal"
+      >{{item.label}}</view>
+    </view>
+  </view>
+
+  <!-- ==================== 由菜寻餐 ==================== -->
+  <block wx:if="{{tab === 'dish'}}">
+    <view class="search-bar">
+      <input
+        class="search-input"
+        placeholder="想吃啥，如 番茄炒蛋 / 鸡胸肉沙拉"
+        value="{{keyword}}"
+        bindinput="onKeyword"
+        confirm-type="search"
+        bindconfirm="onSearch"
+      />
+      <view class="search-btn {{searching ? 'disabled' : ''}}" bindtap="onSearch">
+        {{searching ? '查…' : '查'}}
+      </view>
+    </view>
+
+    <view wx:if="{{!dishes.length && !searching}}" class="empty">输入菜名，帮你算清楚这道菜的食材和热量</view>
+
+    <view wx:for="{{dishes}}" wx:key="id" class="card">
+      <view class="row-between card-head">
+        <view class="flex1">
+          <text class="t-title">{{item.name}}</text>
+          <text class="t-hint block">{{item.desc}}</text>
+        </view>
+        <text class="dish-kcal">{{item.kcal}} kcal</text>
+      </view>
+
+      <view class="ing-list">
+        <view wx:for="{{item.items}}" wx:for-item="ing" wx:key="name" class="ing">
+          <text class="ing-name flex1">{{ing.name}}</text>
+          <text class="ing-grams">{{ing.grams}}g</text>
+          <text class="ing-kcal">{{ing.kcal}} kcal</text>
+        </view>
+      </view>
+
+      <view class="dish-actions">
+        <view class="btn-ghost flex1" data-id="{{item.id}}" catchtap="onAddShopping">加入清单</view>
+        <view class="btn-primary flex1 {{item.allReady ? '' : 'disabled'}}" data-id="{{item.id}}" catchtap="onAddRecord">
+          {{item.allReady ? '记入今日' : (item.readyCount + '/' + item.items.length + ' 已入库')}}
+        </view>
+      </view>
+    </view>
+  </block>
+
+  <!-- ==================== 由食材找菜 ==================== -->
+  <block wx:else>
+    <view class="card">
+      <view class="card-head"><text class="t-title">我手头有</text></view>
+      <view class="hand-row">
+        <input
+          class="hand-input flex1"
+          placeholder="输入食材名，回车添加"
+          value="{{foodInput}}"
+          bindinput="onFoodInput"
+          bindconfirm="onAddFood"
+          confirm-type="done"
+        />
+        <view class="hand-add" bindtap="onAddFood">添加</view>
+      </view>
+
+      <view class="chip-row chosen" wx:if="{{handFoods.length}}">
+        <view
+          wx:for="{{handFoods}}"
+          wx:key="*this"
+          class="chip chip-on"
+          data-name="{{item}}"
+          bindtap="onRemoveFood"
+        >{{item}} ✕</view>
+      </view>
+      <view class="t-hint" wx:else>点下面的常用食材快速添加，点已选的可以删掉</view>
+
+      <view class="field-label">常用</view>
+      <view class="chip-row">
+        <view
+          wx:for="{{quickFoods}}"
+          wx:key="*this"
+          class="chip chip-sm"
+          data-name="{{item}}"
+          bindtap="onQuickFood"
+        >+ {{item}}</view>
+      </view>
+
+      <view class="btn-primary mt {{matching ? 'disabled' : ''}}" bindtap="onMatch">
+        {{matching ? '搭配中…' : '看看能做什么'}}
+      </view>
+    </view>
+
+    <view wx:if="{{matchError}}" class="card">
+      <text class="t-hint">{{matchError}}</text>
+    </view>
+
+    <view wx:for="{{recipes}}" wx:key="name" class="card">
+      <view class="row-between card-head">
+        <text class="t-title flex1">{{item.name}}</text>
+        <text class="dish-kcal">{{item.kcal}} kcal</text>
+      </view>
+      <text wx:if="{{item.tips}}" class="t-hint block">{{item.tips}}</text>
+
+      <view class="tag-line">
+        <text class="tag-ok" wx:for="{{item.matched}}" wx:for-item="m" wx:key="*this">{{m}}</text>
+        <text class="tag-miss" wx:for="{{item.missing}}" wx:for-item="m" wx:key="*this">缺 {{m}}</text>
+      </view>
+
+      <view class="dish-actions" wx:if="{{item.missing.length}}">
+        <view class="btn-ghost flex1" data-name="{{item.name}}" catchtap="onAddMissing">缺的食材加入清单</view>
+      </view>
+    </view>
+
+    <view wx:if="{{!recipes.length && !matching}}" class="empty">
+      加几样食材，看看能拼出什么菜
+    </view>
+  </block>
+</view>

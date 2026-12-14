@@ -1,0 +1,168 @@
+<view class="page scan">
+  <!-- 餐次 -->
+  <view class="meal-row">
+    <text class="meal-label">记到</text>
+    <view class="chip-row">
+      <view
+        wx:for="{{mealOptions}}"
+        wx:key="code"
+        class="chip {{meal === item.code ? 'chip-on' : ''}}"
+        data-code="{{item.code}}"
+        bindtap="onPickMeal"
+      >{{item.label}}</view>
+    </view>
+  </view>
+
+  <!-- 未选图 -->
+  <view wx:if="{{!localImage}}" class="upload" bindtap="onChoose">
+    <text class="upload-ico">📷</text>
+    <text class="upload-t">拍一张这餐的照片</text>
+    <text class="upload-s">支持拍照或从相册选，识别后逐项确认再入账</text>
+  </view>
+
+  <!-- 选了图 -->
+  <block wx:else>
+    <view class="photo-wrap">
+      <image class="photo" src="{{localImage}}" mode="aspectFill" />
+      <view wx:if="{{scanning}}" class="photo-mask">
+        <text class="spinner"></text>
+        <text class="photo-mask-t">识别中，通常 3-8 秒…</text>
+      </view>
+      <view class="photo-reset" bindtap="onReset">重选</view>
+    </view>
+
+    <!-- 识别失败 / AI 不可用 -->
+    <view wx:if="{{error}}" class="card err">
+      <text class="err-t">{{error}}</text>
+      <view class="row err-btns">
+        <view class="btn-ghost flex1" bindtap="onReset">重选图片</view>
+        <view class="btn-primary flex1" bindtap="goManual">手动记录</view>
+      </view>
+    </view>
+
+    <!-- 结果 -->
+    <block wx:if="{{scanned}}">
+      <view class="card sum">
+        <view class="row-between">
+          <text class="t-title">识别结果</text>
+          <text class="sum-kcal">{{total}} kcal</text>
+        </view>
+        <text wx:if="{{tip}}" class="sum-tip">{{tip}}</text>
+
+        <view wx:if="{{verdict}}" class="verdict {{verdictClass}}">
+          <text class="verdict-text">{{verdict.text}}</text>
+          <text class="verdict-sub" wx:if="{{verdict.remainingBefore !== null}}">
+            识别前剩余 {{verdict.remainingBefore}} → 吃完后 {{verdict.afterMeal}} kcal
+          </text>
+        </view>
+      </view>
+
+      <view class="card">
+        <view class="row-between card-head">
+          <text class="t-title">食材（{{items.length}}）</text>
+          <text class="t-hint" wx:if="{{unresolvedCount}}">{{unresolvedCount}} 项待处理</text>
+          <text class="t-hint" wx:else>全部匹配</text>
+        </view>
+
+        <view wx:for="{{items}}" wx:key="idx" class="item {{item.kept ? '' : 'off'}}">
+          <view class="flex1 item-main">
+            <view class="item-line">
+              <text class="item-name">{{item.name}}</text>
+              <text class="badge {{item.foodId ? 'ok' : 'warn'}}">
+                {{item.foodId ? (item.source === 'created' ? '新建' : item.source === 'picked' ? '已匹配' : '库内') : '未收录'}}
+              </text>
+            </view>
+            <text class="item-sub">
+              {{item.grams}}g · {{item.kcal}} kcal
+              <text wx:if="{{item.matchedName && item.matchedName !== item.name}}"> · 按「{{item.matchedName}}」计</text>
+            </text>
+
+            <!-- 未收录：三个出口 -->
+            <view wx:if="{{!item.foodId && item.kept}}" class="item-actions">
+              <text class="act" data-idx="{{item.idx}}" catchtap="onPickNearby">用相近食材</text>
+              <text class="act primary" data-idx="{{item.idx}}" catchtap="onCreate">新建个人食材</text>
+            </view>
+          </view>
+          <text class="toggle" data-idx="{{item.idx}}" catchtap="onIgnore">{{item.kept ? '忽略' : '恢复'}}</text>
+        </view>
+
+        <view class="t-hint note">「未收录」不会自动入库——直接存会把鲜鸡胸肉、水煮鸡胸肉各存一份。请选相近食材或确认新建。</view>
+      </view>
+
+      <view class="bar-placeholder"></view>
+      <view class="bar">
+        <view class="bar-info">
+          <text class="bar-v">{{total}}</text>
+          <text class="bar-k">kcal · {{items.length}} 项</text>
+        </view>
+        <view class="btn-primary bar-btn {{(submitting || unresolvedCount) ? 'disabled' : ''}}" bindtap="onSubmit">
+          {{submitting ? '提交中…' : (unresolvedCount ? '先处理未匹配' : '记入今日')}}
+        </view>
+      </view>
+    </block>
+  </block>
+</view>
+
+<!-- 选相近食材 -->
+<view wx:if="{{picker.show}}" class="mask" catchtap="onClosePicker">
+  <view class="sheet" catchtap="noop">
+    <view class="sheet-head">
+      <text class="sheet-title flex1">选一个库里的食材</text>
+      <text class="sheet-close" catchtap="onClosePicker">✕</text>
+    </view>
+    <input
+      class="search-input"
+      placeholder="搜食材名"
+      value="{{picker.keyword}}"
+      bindinput="onPickerKeyword"
+    />
+    <view class="pick-list">
+      <view wx:if="{{picker.loading}}" class="t-hint">搜索中…</view>
+      <view wx:if="{{!picker.loading && !picker.list.length}}" class="t-hint">没搜到，换个词或直接新建</view>
+      <view
+        wx:for="{{picker.list}}"
+        wx:key="id"
+        class="pick-item"
+        data-id="{{item.id}}"
+        data-name="{{item.foodName}}"
+        data-kcal="{{item.kcalPer100g}}"
+        bindtap="onChooseNearby"
+      >
+        <view class="flex1">
+          <text class="pick-name">{{item.foodName}}</text>
+          <text class="pick-sub">{{item.kcalPer100g}} kcal/100g · {{item.category}}{{item.isPersonal ? ' · 个人' : ''}}</text>
+        </view>
+        <text class="pick-arrow">›</text>
+      </view>
+    </view>
+  </view>
+</view>
+
+<!-- 新建个人食材 -->
+<view wx:if="{{creator.show}}" class="mask" catchtap="onCloseCreator">
+  <view class="sheet" catchtap="noop">
+    <view class="sheet-head">
+      <view class="flex1">
+        <text class="sheet-title">新建个人食材</text>
+        <text class="sheet-sub">名字已去掉「鲜/煎/水煮」这类前缀，避免同一食物存多份</text>
+      </view>
+      <text class="sheet-close" catchtap="onCloseCreator">✕</text>
+    </view>
+
+    <view class="field-label">食材名</view>
+    <input class="form-input" value="{{creator.foodName}}" bindinput="onCreatorName" maxlength="64" />
+
+    <view class="field-label">每 100g 热量（识别结果反推）</view>
+    <view class="row">
+      <input class="form-input flex1" type="number" value="{{creator.kcalPer100g}}" bindinput="onCreatorKcal" />
+      <text class="unit">kcal</text>
+    </view>
+    <view class="t-hint">同名食材已存在时会直接复用那条，不会重复建</view>
+
+    <view class="sheet-foot">
+      <view class="btn-primary {{creator.saving ? 'disabled' : ''}}" catchtap="onCreatorSave">
+        {{creator.saving ? '保存中…' : '保存并使用'}}
+      </view>
+    </view>
+  </view>
+</view>

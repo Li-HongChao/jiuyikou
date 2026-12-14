@@ -1,0 +1,412 @@
+/* 顶部 tab */
+.tabs {
+  display: flex;
+  background: #fff;
+  border-radius: 20rpx;
+  padding: 8rpx;
+  margin-bottom: 24rpx;
+}
+
+.tab {
+  flex: 1;
+  text-align: center;
+  height: 72rpx;
+  line-height: 72rpx;
+  font-size: 28rpx;
+  color: var(--text2);
+  border-radius: 16rpx;
+}
+
+.tab.active {
+  background: var(--primary-bg);
+  color: var(--primary-dark);
+  font-weight: 600;
+}
+
+/* 今日记录列表 */
+.card-head {
+  margin-bottom: 8rpx;
+}
+
+.rec-row {
+  display: flex;
+  align-items: center;
+  padding: 22rpx 0;
+  border-bottom: 1rpx solid var(--line);
+}
+
+.rec-row:last-child {
+  border-bottom: none;
+}
+
+.rec-meal {
+  width: 52rpx;
+  height: 52rpx;
+  border-radius: 12rpx;
+  background: var(--primary-bg);
+  color: var(--primary-dark);
+  font-size: 24rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-right: 20rpx;
+  flex: none;
+}
+
+.rec-meal.sport {
+  background: #EEF2FF;
+  color: #4F46E5;
+}
+
+.rec-name {
+  display: block;
+  font-size: 28rpx;
+}
+
+.rec-sub {
+  display: block;
+  margin-top: 6rpx;
+  font-size: 22rpx;
+  color: var(--text3);
+}
+
+.rec-arrow {
+  font-size: 30rpx;
+  color: var(--text3);
+}
+
+/* 搜索 */
+.search {
+  display: flex;
+  align-items: center;
+  background: #fff;
+  border-radius: 18rpx;
+  padding: 0 24rpx;
+  height: 84rpx;
+  margin-bottom: 24rpx;
+}
+
+.search-icon {
+  font-size: 26rpx;
+  margin-right: 12rpx;
+}
+
+.search-input {
+  flex: 1;
+  font-size: 28rpx;
+}
+
+.ph {
+  color: var(--text3);
+}
+
+.search-clear {
+  font-size: 24rpx;
+  color: var(--text3);
+  padding: 0 6rpx;
+}
+
+/* 食物库 */
+.food-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16rpx;
+}
+
+.food-item {
+  width: calc((100% - 32rpx) / 3);
+  box-sizing: border-box;
+  background: #F8F9FA;
+  border-radius: 16rpx;
+  padding: 20rpx 16rpx;
+}
+
+.food-name {
+  display: block;
+  font-size: 26rpx;
+}
+
+.food-kcal {
+  display: block;
+  margin-top: 8rpx;
+  font-size: 20rpx;
+  color: var(--text3);
+}
+
+/* 运动库 */
+.sport-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16rpx;
+}
+
+.sport-item {
+  width: calc((100% - 32rpx) / 3);
+  box-sizing: border-box;
+  background: #F8F9FA;
+  border-radius: 16rpx;
+  padding: 22rpx 16rpx;
+  text-align: center;
+}
+
+.sport-name {
+  display: block;
+  font-size: 27rpx;
+}
+
+.sport-met {
+  display: block;
+  margin-top: 8rpx;
+  font-size: 20rpx;
+  color: var(--text3);
+}
+
+.sport-note {
+  margin-top: 20rpx;
+}
+
+.foot {
+  text-align: center;
+  padding: 10rpx 0 30rpx;
+}
+
+/* ==================== 弹层 ==================== */
+.mask {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.45);
+  z-index: 100;
+  display: flex;
+  align-items: flex-end;
+}
+
+.sheet {
+  width: 100%;
+  background: #fff;
+  border-radius: 32rpx 32rpx 0 0;
+  padding: 32rpx 32rpx calc(32rpx + env(safe-area-inset-bottom));
+  box-sizing: border-box;
+  max-height: 86vh;
+  overflow-y: auto;
+}
+
+.sheet-head {
+  display: flex;
+  align-items: flex-start;
+  margin-bottom: 20rpx;
+}
+
+.sheet-title {
+  font-size: 34rpx;
+  font-weight: 700;
+}
+
+.sheet-sub {
+  display: block;
+  margin-top: 8rpx;
+  font-size: 22rpx;
+  color: var(--text3);
+}
+
+.sheet-close {
+  font-size: 30rpx;
+  color: var(--text3);
+  padding: 0 8rpx;
+}
+
+.field-label {
+  font-size: 24rpx;
+  color: var(--text2);
+  margin: 24rpx 0 14rpx;
+}
+
+.chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14rpx;
+}
+
+.chip {
+  padding: 12rpx 24rpx;
+  border-radius: 999rpx;
+  background: #F2F3F5;
+  font-size: 25rpx;
+  color: var(--text2);
+}
+
+.chip-sm {
+  padding: 10rpx 20rpx;
+  font-size: 23rpx;
+}
+
+.chip-on {
+  background: var(--primary-bg);
+  color: var(--primary-dark);
+  font-weight: 600;
+}
+
+.chip-scroll {
+  margin-bottom: 4rpx;
+}
+
+.chip-scroll-view {
+  white-space: nowrap;
+}
+
+.chip-scroll-view .chip {
+  display: inline-block;
+  margin-right: 14rpx;
+}
+
+/* 份量 */
+.gram-row {
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+  margin-bottom: 16rpx;
+}
+
+.stepper {
+  width: 72rpx;
+  height: 72rpx;
+  border-radius: 16rpx;
+  background: #F2F3F5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 34rpx;
+  color: var(--text);
+}
+
+.gram-input {
+  width: 140rpx;
+  height: 72rpx;
+  background: #F8F9FA;
+  border-radius: 16rpx;
+  text-align: center;
+  font-size: 32rpx;
+  font-weight: 600;
+}
+
+.gram-kcal {
+  font-size: 24rpx;
+  color: var(--primary-dark);
+}
+
+.sheet-foot {
+  margin-top: 32rpx;
+}
+
+.added-hint {
+  display: block;
+  font-size: 22rpx;
+  color: var(--primary);
+  margin-bottom: 16rpx;
+}
+
+.foot-btns {
+  gap: 20rpx;
+}
+
+.btn-danger {
+  background: #FEF2F2;
+  color: var(--red);
+  border-radius: 16rpx;
+  height: 92rpx;
+  line-height: 92rpx;
+  text-align: center;
+  font-size: 30rpx;
+}
+
+/* 编辑明细 */
+.edit-item {
+  display: flex;
+  align-items: center;
+  padding: 16rpx 0;
+  border-bottom: 1rpx solid var(--line);
+}
+
+.edit-name {
+  font-size: 27rpx;
+}
+
+.edit-gram {
+  width: 120rpx;
+  height: 64rpx;
+  background: #F8F9FA;
+  border-radius: 12rpx;
+  text-align: center;
+  font-size: 26rpx;
+}
+
+.edit-unit {
+  font-size: 22rpx;
+  color: var(--text3);
+  margin: 0 16rpx 0 8rpx;
+}
+
+.edit-del {
+  font-size: 26rpx;
+  padding: 8rpx;
+}
+
+/* ==================== 按菜品录入 ==================== */
+.dish-card {
+  margin-bottom: 16rpx;
+}
+.dish-sub {
+  display: block;
+  margin-top: 8rpx;
+  font-size: 24rpx;
+  color: #94a3b8;
+}
+.d-item {
+  padding: 14rpx 0;
+  border-bottom: 1rpx solid #f1f5f9;
+}
+.d-main {
+  display: flex;
+  align-items: center;
+}
+.d-name {
+  font-size: 28rpx;
+  color: #1e293b;
+}
+.d-tag {
+  margin-left: 10rpx;
+  padding: 2rpx 10rpx;
+  font-size: 20rpx;
+  color: #b45309;
+  background: #fef3c7;
+  border-radius: 6rpx;
+}
+.d-replace {
+  margin-left: 8rpx;
+  font-size: 24rpx;
+  color: #3b82f6;
+}
+.d-unit {
+  display: block;
+  margin-top: 6rpx;
+  font-size: 22rpx;
+  color: #94a3b8;
+}
+.search-sm {
+  margin-bottom: 12rpx;
+}
+.pick-list {
+  max-height: 420rpx;
+}
+.pick-item {
+  display: flex;
+  align-items: center;
+  padding: 18rpx 0;
+  border-bottom: 1rpx solid #f1f5f9;
+  font-size: 28rpx;
+}
+.replace-cancel {
+  margin-top: 16rpx;
+}

@@ -1,0 +1,53 @@
+<view class="page">
+  <!-- 当前体重 -->
+  <view class="hero">
+    <view class="hero-main">
+      <text class="hero-v">{{stats.latest}}</text>
+      <text class="hero-unit">kg</text>
+    </view>
+    <view class="hero-meta">
+      <text wx:if="{{stats.delta !== ''}}" class="delta {{stats.delta <= 0 ? 'down' : 'up'}}">
+        {{stats.delta > 0 ? '+' : ''}}{{stats.delta}} kg / {{range}} 天
+      </text>
+      <text class="hero-goal">目标 {{user.targetWeight || '—'}} kg</text>
+    </view>
+  </view>
+
+  <!-- 打卡 -->
+  <view class="card">
+    <view class="row-between card-head">
+      <text class="t-title">{{todayLogged ? '今日已打卡，可覆盖' : '今日打卡'}}</text>
+      <text class="t-hint">会同步档案体重并重算 TDEE</text>
+    </view>
+    <view class="weigh-row">
+      <view class="stepper" data-step="-0.1" catchtap="onStep">−</view>
+      <input class="weigh-input" type="digit" value="{{weight}}" bindinput="onWeightInput" />
+      <text class="weigh-unit">kg</text>
+      <view class="stepper" data-step="0.1" catchtap="onStep">+</view>
+    </view>
+    <view class="btn-primary" bindtap="onSave">{{todayLogged ? '覆盖今日体重' : '打卡'}}</view>
+  </view>
+
+  <!-- 曲线 -->
+  <view class="card">
+    <view class="row-between card-head">
+      <text class="t-title">体重曲线</text>
+      <view class="range-row">
+        <text
+          wx:for="{{ranges}}"
+          wx:key="*this"
+          class="range {{range == item ? 'on' : ''}}"
+          data-range="{{item}}"
+          bindtap="switchRange"
+        >{{item}}天</text>
+      </view>
+    </view>
+    <canvas type="2d" id="chart" class="chart"></canvas>
+    <view class="row-between stat-row">
+      <text class="t-hint">最低 {{stats.min}} kg</text>
+      <text class="t-hint">最高 {{stats.max}} kg</text>
+    </view>
+  </view>
+
+  <view class="t-hint foot">一天一条，重复提交按覆盖处理</view>
+</view>

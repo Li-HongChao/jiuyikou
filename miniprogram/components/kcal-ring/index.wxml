@@ -1,0 +1,8 @@
+<view class="ring-wrap">
+  <canvas type="2d" id="ring" class="ring-canvas"></canvas>
+  <view class="ring-center">
+    <text class="ring-label">还可吃</text>
+    <text class="ring-value {{over ? 'over' : ''}}">{{leftText}}</text>
+    <text class="ring-unit">kcal</text>
+  </view>
+</view>

@@ -1,0 +1,56 @@
+{
+  "pages": [
+    "pages/index/index",
+    "pages/record/index",
+    "pages/trend/index",
+    "pages/profile/index",
+    "pages/login/index",
+    "pages/scan/index",
+    "pages/match/index",
+    "pages/body/index",
+    "pages/shopping/index",
+    "pages/settings/index"
+  ],
+  "window": {
+    "backgroundTextStyle": "dark",
+    "navigationBarBackgroundColor": "#FFFFFF",
+    "navigationBarTitleText": "就一口",
+    "navigationBarTextStyle": "black",
+    "backgroundColor": "#F2F3F5"
+  },
+  "tabBar": {
+    "color": "#9CA3AF",
+    "selectedColor": "#16A34A",
+    "backgroundColor": "#FFFFFF",
+    "borderStyle": "black",
+    "list": [
+      {
+        "pagePath": "pages/index/index",
+        "text": "首页",
+        "iconPath": "static/tabbar/home-normal.png",
+        "selectedIconPath": "static/tabbar/home-active.png"
+      },
+      {
+        "pagePath": "pages/record/index",
+        "text": "记录",
+        "iconPath": "static/tabbar/record-normal.png",
+        "selectedIconPath": "static/tabbar/record-active.png"
+      },
+      {
+        "pagePath": "pages/trend/index",
+        "text": "趋势",
+        "iconPath": "static/tabbar/trend-normal.png",
+        "selectedIconPath": "static/tabbar/trend-active.png"
+      },
+      {
+        "pagePath": "pages/profile/index",
+        "text": "我的",
+        "iconPath": "static/tabbar/mine-normal.png",
+        "selectedIconPath": "static/tabbar/mine-active.png"
+      }
+    ]
+  },
+  "style": "v2",
+  "sitemapLocation": "sitemap.json",
+  "lazyCodeLoading": "requiredComponents"
+}

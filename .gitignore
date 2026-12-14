@@ -39,3 +39,14 @@ application-local.yaml
 .env.*
 *.pem
 
+
+# 微信小程序个人配置（本机路径/设置）
+miniprogram/project.private.config.json
+miniprogram/node_modules/
+miniprogram/miniprogram_npm/
+
+# 运行时上传目录
+uploads/
+
+# 编辑器
+.vscode/

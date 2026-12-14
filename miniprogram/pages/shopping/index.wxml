@@ -1,0 +1,47 @@
+<view class="page">
+  <view class="head">
+    <view class="head-item">
+      <text class="head-v">{{pendingCount}}</text>
+      <text class="head-k">待购</text>
+    </view>
+    <view class="head-item">
+      <text class="head-v done">{{doneCount}}</text>
+      <text class="head-k">已买</text>
+    </view>
+  </view>
+
+  <view wx:if="{{!groups.length}}" class="empty">
+    清单是空的。在「AI 搭配」里把整道菜的食材一键加入。
+  </view>
+
+  <view wx:for="{{groups}}" wx:key="id" class="card">
+    <view class="row-between card-head">
+      <view class="flex1">
+        <text class="t-title">{{item.name}}</text>
+        <text class="t-hint block">{{item.addedDate}} · {{item.boughtCount}}/{{item.items.length}} 已买</text>
+      </view>
+      <text class="del" data-id="{{item.id}}" data-name="{{item.name}}" catchtap="onDeleteGroup">删除</text>
+    </view>
+
+    <view
+      wx:for="{{item.items}}"
+      wx:for-item="food"
+      wx:for-index="fi"
+      wx:key="id"
+      class="item {{food.bought ? 'bought' : ''}}"
+      data-group-id="{{item.id}}"
+      data-item-id="{{food.id}}"
+      data-bought="{{food.bought}}"
+      bindtap="onToggleItem"
+    >
+      <view class="check {{food.bought ? 'on' : ''}}">{{food.bought ? '✓' : ''}}</view>
+      <view class="flex1">
+        <text class="item-name">{{food.name}}</text>
+        <text class="item-sub">{{food.grams}}g · {{food.kcal}} kcal</text>
+      </view>
+    </view>
+  </view>
+
+  <view class="btn-ghost mt" bindtap="goMatch">去 AI 搭配选菜</view>
+  <view class="t-hint foot">打勾只统计采购，不会生成饮食记录</view>
+</view>

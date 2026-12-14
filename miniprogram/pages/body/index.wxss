@@ -1,0 +1,119 @@
+.hero {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  padding: 10rpx 12rpx 32rpx;
+}
+
+.hero-main {
+  display: flex;
+  align-items: baseline;
+}
+
+.hero-v {
+  font-size: 88rpx;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.hero-unit {
+  font-size: 28rpx;
+  color: var(--text2);
+  margin-left: 8rpx;
+}
+
+.hero-meta {
+  text-align: right;
+}
+
+.delta {
+  display: block;
+  font-size: 24rpx;
+  font-weight: 600;
+}
+
+.delta.down {
+  color: var(--primary);
+}
+
+.delta.up {
+  color: var(--orange);
+}
+
+.hero-goal {
+  display: block;
+  margin-top: 8rpx;
+  font-size: 22rpx;
+  color: var(--text3);
+}
+
+.card-head {
+  margin-bottom: 16rpx;
+}
+
+.weigh-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16rpx;
+  margin-bottom: 24rpx;
+}
+
+.stepper {
+  width: 80rpx;
+  height: 80rpx;
+  border-radius: 20rpx;
+  background: #F2F3F5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 36rpx;
+}
+
+.weigh-input {
+  width: 220rpx;
+  height: 96rpx;
+  background: #F8F9FA;
+  border-radius: 18rpx;
+  text-align: center;
+  font-size: 44rpx;
+  font-weight: 700;
+}
+
+.weigh-unit {
+  font-size: 26rpx;
+  color: var(--text2);
+}
+
+.range-row {
+  display: flex;
+  gap: 10rpx;
+}
+
+.range {
+  padding: 8rpx 18rpx;
+  border-radius: 999rpx;
+  background: #F2F3F5;
+  font-size: 22rpx;
+  color: var(--text2);
+}
+
+.range.on {
+  background: var(--primary-bg);
+  color: var(--primary-dark);
+  font-weight: 600;
+}
+
+.chart {
+  width: 100%;
+  height: 380rpx;
+}
+
+.stat-row {
+  margin-top: 10rpx;
+}
+
+.foot {
+  text-align: center;
+  padding: 24rpx 0 30rpx;
+}

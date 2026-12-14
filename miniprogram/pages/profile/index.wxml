@@ -1,0 +1,70 @@
+<view class="page">
+  <!-- 头部 -->
+  <view class="me-head">
+    <image wx:if="{{user.avatar}}" class="me-avatar img" src="{{user.avatar}}" mode="aspectFill" />
+    <view wx:else class="me-avatar">{{nicknameInitial}}</view>
+    <view class="flex1">
+      <text class="me-name">{{user.nickname || '豆友'}}</text>
+      <text class="me-sub">{{user.phone || '未绑定手机号'}}</text>
+    </view>
+    <view class="me-mode" wx:if="{{user.mode}}">{{user.mode}}</view>
+  </view>
+
+  <!-- 指标 -->
+  <view class="metric-grid">
+    <view class="metric">
+      <text class="metric-v">{{user.height || '—'}}</text>
+      <text class="metric-k">身高 cm</text>
+    </view>
+    <view class="metric">
+      <text class="metric-v">{{user.weight || '—'}}</text>
+      <text class="metric-k">当前体重</text>
+    </view>
+    <view class="metric">
+      <text class="metric-v">{{user.targetWeight || '—'}}</text>
+      <text class="metric-k">目标体重</text>
+    </view>
+    <view class="metric">
+      <text class="metric-v green">{{user.tdee || '—'}}</text>
+      <text class="metric-k">TDEE kcal</text>
+    </view>
+  </view>
+
+  <view class="card goal-card">
+    <view class="row-between">
+      <text class="t-title">今日目标摄入</text>
+      <text class="goal-v">{{goalIntake}} kcal</text>
+    </view>
+    <text class="t-hint">TDEE − 500，下限 1200，可在设置页重算</text>
+  </view>
+
+  <!-- 菜单 -->
+  <view class="card menu">
+    <view class="menu-item" bindtap="goShopping">
+      <text class="menu-ico">🛒</text>
+      <text class="menu-t flex1">购物清单</text>
+      <text wx:if="{{pendingCount}}" class="badge">{{pendingCount}} 待购</text>
+      <text class="arrow">›</text>
+    </view>
+    <view class="menu-item" bindtap="goTrend">
+      <text class="menu-ico">📊</text>
+      <text class="menu-t flex1">数据趋势</text>
+      <text class="arrow">›</text>
+    </view>
+    <view class="menu-item" bindtap="goBody">
+      <text class="menu-ico">⚖️</text>
+      <text class="menu-t flex1">体重打卡</text>
+      <text class="menu-v">{{user.weight || '—'}} kg</text>
+      <text class="arrow">›</text>
+    </view>
+    <view class="menu-item" bindtap="goSettings">
+      <text class="menu-ico">⚙️</text>
+      <text class="menu-t flex1">设置</text>
+      <text class="menu-v">个人食材 {{personalFoodCount}}</text>
+      <text class="arrow">›</text>
+    </view>
+  </view>
+
+  <view class="logout" bindtap="onLogout">退出登录</view>
+  <view class="t-hint foot">就一口 · v0.1.0</view>
+</view>

@@ -1,0 +1,4 @@
+<view wx:if="{{text}}" class="ai-tip">
+  <text class="ai-tip-icon">AI</text>
+  <text class="ai-tip-text">{{text}}</text>
+</view>

@@ -1,0 +1,211 @@
+.tabs {
+  display: flex;
+  background: #fff;
+  border-radius: 20rpx;
+  padding: 8rpx;
+  margin-bottom: 20rpx;
+}
+
+.tab {
+  flex: 1;
+  text-align: center;
+  height: 72rpx;
+  line-height: 72rpx;
+  font-size: 28rpx;
+  color: var(--text2);
+  border-radius: 16rpx;
+}
+
+.tab.active {
+  background: var(--primary-bg);
+  color: var(--primary-dark);
+  font-weight: 600;
+}
+
+.meal-row {
+  display: flex;
+  align-items: center;
+  margin-bottom: 22rpx;
+}
+
+.meal-label {
+  font-size: 24rpx;
+  color: var(--text2);
+  margin-right: 16rpx;
+}
+
+.chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12rpx;
+}
+
+.chip {
+  padding: 10rpx 24rpx;
+  border-radius: 999rpx;
+  background: #fff;
+  font-size: 25rpx;
+  color: var(--text2);
+}
+
+.chip-sm {
+  padding: 8rpx 18rpx;
+  font-size: 23rpx;
+}
+
+.chip-on {
+  background: var(--primary-bg);
+  color: var(--primary-dark);
+  font-weight: 600;
+}
+
+/* 搜索 */
+.search-bar {
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+  margin-bottom: 22rpx;
+}
+
+.search-input {
+  flex: 1;
+  height: 88rpx;
+  background: #fff;
+  border-radius: 18rpx;
+  padding: 0 24rpx;
+  font-size: 28rpx;
+}
+
+.search-btn {
+  width: 110rpx;
+  height: 88rpx;
+  line-height: 88rpx;
+  text-align: center;
+  border-radius: 18rpx;
+  background: var(--primary);
+  color: #fff;
+  font-size: 29rpx;
+}
+
+.search-btn.disabled {
+  opacity: 0.6;
+}
+
+.card-head {
+  margin-bottom: 12rpx;
+}
+
+.block {
+  display: block;
+  margin-top: 6rpx;
+}
+
+.dish-kcal {
+  font-size: 30rpx;
+  font-weight: 700;
+  color: var(--primary-dark);
+}
+
+.ing-list {
+  margin: 8rpx 0 16rpx;
+}
+
+.ing {
+  display: flex;
+  align-items: center;
+  padding: 12rpx 0;
+  border-bottom: 1rpx dashed var(--line);
+}
+
+.ing:last-child {
+  border-bottom: none;
+}
+
+.ing-name {
+  font-size: 27rpx;
+}
+
+.ing-grams {
+  width: 110rpx;
+  text-align: right;
+  font-size: 23rpx;
+  color: var(--text3);
+}
+
+.ing-kcal {
+  width: 150rpx;
+  text-align: right;
+  font-size: 23rpx;
+  color: var(--text2);
+}
+
+.dish-actions {
+  display: flex;
+  gap: 18rpx;
+  margin-top: 8rpx;
+}
+
+/* 由食材找菜 */
+.hand-row {
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+}
+
+.hand-input {
+  height: 84rpx;
+  background: #F8F9FA;
+  border-radius: 16rpx;
+  padding: 0 24rpx;
+  font-size: 27rpx;
+}
+
+.hand-add {
+  width: 110rpx;
+  height: 84rpx;
+  line-height: 84rpx;
+  text-align: center;
+  border-radius: 16rpx;
+  background: var(--primary-bg);
+  color: var(--primary-dark);
+  font-size: 26rpx;
+  font-weight: 600;
+}
+
+.chosen {
+  margin-top: 18rpx;
+}
+
+.field-label {
+  font-size: 23rpx;
+  color: var(--text3);
+  margin: 22rpx 0 12rpx;
+}
+
+.mt {
+  margin-top: 24rpx;
+}
+
+.tag-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12rpx;
+  margin-top: 12rpx;
+}
+
+.tag-ok,
+.tag-miss {
+  padding: 6rpx 16rpx;
+  border-radius: 999rpx;
+  font-size: 21rpx;
+}
+
+.tag-ok {
+  background: var(--primary-bg);
+  color: var(--primary-dark);
+}
+
+.tag-miss {
+  background: #FEF3C7;
+  color: #B45309;
+}

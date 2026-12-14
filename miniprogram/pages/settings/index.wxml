@@ -1,0 +1,117 @@
+<view class="page">
+  <!-- 档案 -->
+  <view class="card">
+    <view class="card-head"><text class="t-title">基础档案</text></view>
+
+    <view class="form-row">
+      <text class="form-label">昵称</text>
+      <input class="form-input" value="{{form.nickname}}" data-field="nickname" bindinput="onInput" maxlength="32" />
+    </view>
+
+    <view class="form-row">
+      <text class="form-label">性别</text>
+      <view class="chip-row flex1">
+        <view
+          wx:for="{{genderOptions}}"
+          wx:key="code"
+          class="chip chip-sm {{form.gender == item.code ? 'chip-on' : ''}}"
+          data-code="{{item.code}}"
+          bindtap="onPickGender"
+        >{{item.label}}</view>
+      </view>
+    </view>
+
+    <view class="form-row">
+      <text class="form-label">出生日期</text>
+      <picker mode="date" value="{{form.birthDate}}" end="2020-12-31" bindchange="onPickDate">
+        <view class="picker-v {{form.birthDate ? '' : 'ph'}}">{{form.birthDate || '请选择'}}</view>
+      </picker>
+    </view>
+
+    <view class="form-row">
+      <text class="form-label">身高 cm</text>
+      <input class="form-input" type="number" value="{{form.height}}" data-field="height" bindinput="onInput" />
+    </view>
+
+    <view class="form-row">
+      <text class="form-label">目标体重 kg</text>
+      <input class="form-input" type="digit" value="{{form.targetWeight}}" data-field="targetWeight" bindinput="onInput" />
+    </view>
+
+    <view class="t-hint">当前体重请在「体重打卡」改，那边会同步重算 TDEE</view>
+  </view>
+
+  <!-- 活动水平 / 模式 -->
+  <view class="card">
+    <view class="card-head"><text class="t-title">活动水平</text></view>
+    <view class="opt-list">
+      <view
+        wx:for="{{activityOptions}}"
+        wx:key="code"
+        class="opt {{activity === item.code ? 'opt-on' : ''}}"
+        data-code="{{item.code}}"
+        bindtap="onPickActivity"
+      >
+        <text class="opt-label">{{item.label}}</text>
+        <text class="opt-desc">{{item.desc}}</text>
+      </view>
+    </view>
+
+    <view class="card-head mt"><text class="t-title">执行模式</text></view>
+    <view class="chip-row">
+      <view
+        wx:for="{{modeOptions}}"
+        wx:key="code"
+        class="chip {{mode === item.code ? 'chip-on' : ''}}"
+        data-code="{{item.code}}"
+        bindtap="onPickMode"
+      >{{item.label}}</view>
+    </view>
+    <view class="t-hint">模式只影响 AI 建议的语气与松紧，不改热量口径</view>
+  </view>
+
+  <view class="btn-primary {{saving ? 'disabled' : ''}}" bindtap="onSave">
+    {{saving ? '保存中…' : '保存档案'}}
+  </view>
+  <view class="btn-ghost mt" bindtap="onRecalc">
+    {{recalculating ? '重算中…' : '按当前档案重算目标摄入'}}
+  </view>
+
+  <!-- 个人食材 -->
+  <view class="card">
+    <view class="row-between card-head" bindtap="onToggleFoods">
+      <text class="t-title">个人食材（{{myFoods.length}}）</text>
+      <text class="t-hint">{{showFoods ? '收起' : '展开'}}</text>
+    </view>
+    <block wx:if="{{showFoods}}">
+      <view wx:if="{{!myFoods.length}}" class="t-hint">还没有个人食材。识别时未收录的食材可在识别页确认新建。</view>
+      <view wx:for="{{myFoods}}" wx:key="id" class="food-row">
+        <view class="flex1">
+          <text class="food-n">{{item.foodName}}</text>
+          <text class="food-s">{{item.kcalPer100g}} kcal/100g · {{item.category}}</text>
+        </view>
+        <text class="food-del" data-id="{{item.id}}" data-name="{{item.foodName}}" catchtap="onDeleteFood">删除</text>
+      </view>
+    </block>
+  </view>
+
+  <!-- 提醒（本地） -->
+  <view class="card">
+    <view class="card-head"><text class="t-title">提醒</text></view>
+    <view class="switch-row">
+      <text class="flex1">每日打卡提醒</text>
+      <switch checked="{{switches.dailyRemind}}" data-key="dailyRemind" bindchange="onToggleSwitch" color="#16A34A" />
+    </view>
+    <view class="switch-row">
+      <text class="flex1">断食模式（16+8）提醒</text>
+      <switch checked="{{switches.fasting}}" data-key="fasting" bindchange="onToggleSwitch" color="#16A34A" />
+    </view>
+    <view class="switch-row">
+      <text class="flex1">饮食周报推送</text>
+      <switch checked="{{switches.weeklyReport}}" data-key="weeklyReport" bindchange="onToggleSwitch" color="#16A34A" />
+    </view>
+    <view class="t-hint">仅本地偏好，服务端推送未接入，不会真的发通知</view>
+  </view>
+
+  <view class="t-hint foot">就一口 · v0.1.0</view>
+</view>

@@ -1,0 +1,106 @@
+.head {
+  display: flex;
+  gap: 16rpx;
+  margin-bottom: 24rpx;
+}
+
+.head-item {
+  flex: 1;
+  background: #fff;
+  border-radius: 20rpx;
+  padding: 26rpx;
+  text-align: center;
+}
+
+.head-v {
+  display: block;
+  font-size: 44rpx;
+  font-weight: 800;
+  color: var(--orange);
+}
+
+.head-v.done {
+  color: var(--primary);
+}
+
+.head-k {
+  display: block;
+  margin-top: 6rpx;
+  font-size: 22rpx;
+  color: var(--text3);
+}
+
+.card-head {
+  margin-bottom: 8rpx;
+}
+
+.block {
+  display: block;
+  margin-top: 6rpx;
+}
+
+.del {
+  font-size: 23rpx;
+  color: var(--red);
+  padding: 8rpx 4rpx 8rpx 16rpx;
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  padding: 20rpx 0;
+  border-bottom: 1rpx solid var(--line);
+}
+
+.item:last-child {
+  border-bottom: none;
+}
+
+.check {
+  width: 44rpx;
+  height: 44rpx;
+  border-radius: 12rpx;
+  border: 2rpx solid var(--line);
+  margin-right: 20rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 24rpx;
+  color: #fff;
+  flex: none;
+}
+
+.check.on {
+  background: var(--primary);
+  border-color: var(--primary);
+}
+
+.item.bought .item-name {
+  text-decoration: line-through;
+  color: var(--text3);
+}
+
+.item.bought .item-sub {
+  color: var(--text3);
+}
+
+.item-name {
+  display: block;
+  font-size: 28rpx;
+}
+
+.item-sub {
+  display: block;
+  margin-top: 6rpx;
+  font-size: 21rpx;
+  color: var(--text3);
+}
+
+.mt {
+  margin-top: 24rpx;
+}
+
+.foot {
+  text-align: center;
+  padding: 24rpx 0 30rpx;
+}

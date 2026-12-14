@@ -1,0 +1,132 @@
+<view class="page home">
+  <!-- 顶部问候（padding-top 由 JS 按状态栏高度注入） -->
+  <view class="head" style="padding-top: {{topPad}}px">
+    <view class="flex1">
+      <text class="hello">{{greeting}}</text>
+      <text class="date">{{today}}</text>
+    </view>
+    <view class="avatar" bindtap="goBody">
+      <text class="avatar-text">{{user && user.nickname ? user.nickname[0] : '我'}}</text>
+    </view>
+  </view>
+
+  <!-- 热量环 -->
+  <view class="card ring-card">
+    <kcal-ring intake="{{intake}}" goal="{{goal}}" burn="{{burn}}" left="{{left}}" />
+
+    <view class="ring-stats">
+      <view class="stat">
+        <text class="stat-value">{{goal}}</text>
+        <text class="stat-label">目标</text>
+      </view>
+      <view class="stat-line"></view>
+      <view class="stat">
+        <text class="stat-value">{{intake}}</text>
+        <text class="stat-label">已摄入</text>
+      </view>
+      <view class="stat-line"></view>
+      <view class="stat">
+        <text class="stat-value">{{burn}}</text>
+        <text class="stat-label">运动消耗</text>
+      </view>
+    </view>
+
+    <view class="ring-foot">
+      <text class="ring-foot-text">今日记录 {{recordCount}} 次</text>
+      <text class="ring-foot-link" bindtap="goTrend">查看趋势 ›</text>
+    </view>
+  </view>
+
+  <!-- AI 提示（拿不到就自动隐藏） -->
+  <ai-tip scene="home" />
+
+  <!-- 快捷入口 -->
+  <view class="quick">
+    <view class="quick-item" bindtap="goScan">
+      <text class="quick-icon">📷</text>
+      <text class="quick-text">拍照识别</text>
+    </view>
+    <view class="quick-item" bindtap="goRecord">
+      <text class="quick-icon">✏️</text>
+      <text class="quick-text">手动记录</text>
+    </view>
+    <view class="quick-item" bindtap="goMatch">
+      <text class="quick-icon">🥘</text>
+      <text class="quick-text">AI 搭配</text>
+    </view>
+  </view>
+
+  <!-- 三餐进度 -->
+  <view class="card">
+    <view class="row-between card-head">
+      <text class="t-title">今日三餐</text>
+      <text class="t-hint" bindtap="goRecord">去记录 ›</text>
+    </view>
+
+    <view
+      wx:for="{{meals}}"
+      wx:key="code"
+      class="meal-row"
+      data-meal="{{item.code}}"
+      bindtap="goRecord"
+    >
+      <view class="row-between">
+        <text class="meal-label">{{item.label}}</text>
+        <text class="meal-kcal {{item.over ? 'over' : ''}}">
+          {{item.intake}} / {{item.target}} kcal
+        </text>
+      </view>
+      <view class="bar">
+        <view class="bar-inner {{item.over ? 'bar-over' : ''}}" style="width:{{item.percent}}%"></view>
+      </view>
+    </view>
+  </view>
+
+  <!-- 今日运动 -->
+  <view class="card" wx:if="{{exercises.length}}">
+    <view class="row-between card-head">
+      <text class="t-title">今日运动</text>
+      <text class="t-hint">共消耗 {{burn}} kcal</text>
+    </view>
+    <view
+      wx:for="{{exercises}}"
+      wx:key="id"
+      class="list-row"
+      data-id="{{item.id}}"
+      bindtap="onEditSport"
+    >
+      <view class="flex1">
+        <text class="list-name">{{item.name}}</text>
+        <text class="list-sub">{{item.minutes}} 分钟</text>
+      </view>
+      <text class="list-kcal">-{{item.kcal}}</text>
+      <text class="list-arrow">›</text>
+    </view>
+  </view>
+
+  <!-- 最近记录 -->
+  <view class="card">
+    <view class="row-between card-head">
+      <text class="t-title">最近记录</text>
+    </view>
+
+    <view wx:if="{{!recent.length}}" class="empty">今天还没有记录，去记一笔吧</view>
+
+    <view
+      wx:for="{{recent}}"
+      wx:key="id"
+      class="list-row"
+      data-id="{{item.id}}"
+      bindtap="onEditRecord"
+    >
+      <view class="flex1">
+        <text class="list-name ellipsis">{{item.name}}</text>
+        <text class="list-sub">{{item.mealLabel}} · {{item.time}}</text>
+      </view>
+      <text class="list-kcal">{{item.kcal}}</text>
+      <text class="list-arrow">›</text>
+    </view>
+  </view>
+
+  <view class="foot-note">数据来自你的记录，运动消耗为估算值</view>
+</view>

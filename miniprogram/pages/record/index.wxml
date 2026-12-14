@@ -1,0 +1,416 @@
+<view class="page record">
+  <!-- 顶部切换 -->
+  <view class="tabs">
+    <view class="tab {{tab === 'meal' ? 'active' : ''}}" data-tab="meal" bindtap="switchTab">饮食</view>
+    <view class="tab {{tab === 'sport' ? 'active' : ''}}" data-tab="sport" bindtap="switchTab">运动</view>
+  </view>
+
+  <!-- ==================== 饮食 ==================== -->
+  <block wx:if="{{tab === 'meal'}}">
+    <!-- 今日已记录 -->
+    <view class="card" wx:if="{{records.length}}">
+      <view class="row-between card-head">
+        <text class="t-title">今日记录</text>
+        <text class="t-hint">{{summary.totalKcal || 0}} kcal</text>
+      </view>
+      <view
+        wx:for="{{records}}"
+        wx:key="id"
+        class="rec-row"
+        data-id="{{item.id}}"
+        bindtap="onTapRecord"
+      >
+        <view class="rec-meal">{{item.mealType === 'breakfast' ? '早' : item.mealType === 'lunch' ? '午' : item.mealType === 'dinner' ? '晚' : '加'}}</view>
+        <view class="flex1">
+          <text class="rec-name ellipsis">{{item.name}}</text>
+          <text class="rec-sub">{{item.items.length}} 项食材 · {{item.totalKcal}} kcal</text>
+        </view>
+        <text class="rec-arrow">›</text>
+      </view>
+    </view>
+
+    <!-- 录入模式 -->
+    <view class="chip-row mode-row">
+      <view class="chip {{pickMode === 'food' ? 'chip-on' : ''}}" data-mode="food" bindtap="switchPickMode">按食材</view>
+      <view class="chip {{pickMode === 'dish' ? 'chip-on' : ''}}" data-mode="dish" bindtap="switchPickMode">按菜品</view>
+    </view>
+
+    <!-- ========== 按食材 ========== -->
+    <block wx:if="{{pickMode === 'food'}}">
+      <view class="search">
+        <text class="search-icon">🔍</text>
+        <input
+          class="search-input"
+          placeholder="搜食材，如 鸡、米饭"
+          placeholder-class="ph"
+          value="{{keyword}}"
+          bindinput="onSearch"
+          confirm-type="search"
+        />
+        <text wx:if="{{keyword}}" class="search-clear" bindtap="onClearSearch">✕</text>
+      </view>
+
+      <view wx:if="{{!filteredGroups.length}}" class="empty">没有匹配的食材</view>
+
+      <view wx:for="{{filteredGroups}}" wx:for-item="group" wx:for-index="gi" wx:key="code" class="card">
+        <view class="card-head"><text class="t-title">{{group.name}}</text></view>
+        <view class="food-grid">
+          <view
+            wx:for="{{group.items}}"
+            wx:for-item="food"
+            wx:for-index="fi"
+            wx:key="id"
+            class="food-item"
+            data-group-index="{{gi}}"
+            data-item-index="{{fi}}"
+            bindtap="onPickFood"
+          >
+            <text class="food-name ellipsis">{{food.foodName}}</text>
+            <text class="food-kcal">{{food.kcalPer100g}} kcal/100g</text>
+          </view>
+        </view>
+      </view>
+    </block>
+
+    <!-- ========== 按菜品 ========== -->
+    <block wx:else>
+      <view class="search">
+        <text class="search-icon">🍲</text>
+        <input
+          class="search-input"
+          placeholder="搜菜名，如 番茄牛肉蛋花汤"
+          placeholder-class="ph"
+          value="{{dishKeyword}}"
+          bindinput="onDishInput"
+          confirm-type="search"
+        />
+        <text wx:if="{{dishKeyword}}" class="search-clear" bindtap="onDishClear">✕</text>
+      </view>
+
+      <view wx:if="{{dishLoading}}" class="empty">查询中…</view>
+      <view wx:elif="{{!dishKeyword}}" class="empty">输入菜名，选好后先核对明细再记入</view>
+      <view wx:elif="{{!dishResults.length}}" class="empty">没有匹配的菜品</view>
+
+      <view
+        wx:for="{{dishResults}}"
+        wx:key="id"
+        class="card dish-card"
+        data-id="{{item.id}}"
+        bindtap="onPickDish"
+      >
+        <view class="row-between">
+          <text class="t-title flex1 ellipsis">{{item.name}}</text>
+          <text class="t-hint">{{item.kcal}} kcal</text>
+        </view>
+        <text class="dish-sub">{{item.desc}}</text>
+      </view>
+    </block>
+  </block>
+
+  <!-- ==================== 运动 ==================== -->
+  <block wx:else>
+    <view class="card" wx:if="{{sports.length}}">
+      <view class="row-between card-head">
+        <text class="t-title">今日运动</text>
+        <text class="t-hint">消耗 {{summary.exerciseKcal || 0}} kcal</text>
+      </view>
+      <view
+        wx:for="{{sports}}"
+        wx:key="id"
+        class="rec-row"
+        data-id="{{item.id}}"
+        bindtap="onTapSport"
+      >
+        <view class="rec-meal sport">动</view>
+        <view class="flex1">
+          <text class="rec-name">{{item.sportName}}</text>
+          <text class="rec-sub">{{item.durationMin}} 分钟 · 消耗 {{item.consumeKcal}} kcal</text>
+        </view>
+        <text class="rec-arrow">›</text>
+      </view>
+    </view>
+
+    <view class="card">
+      <view class="card-head"><text class="t-title">选择运动</text></view>
+      <view class="sport-grid">
+        <view
+          wx:for="{{sportLib}}"
+          wx:key="id"
+          class="sport-item"
+          data-id="{{item.id}}"
+          bindtap="onPickSport"
+        >
+          <text class="sport-name">{{item.sportName}}</text>
+          <text class="sport-met">MET {{item.met}}</text>
+        </view>
+      </view>
+      <view class="t-hint sport-note">消耗按 MET × 体重 × 时长估算，由后端计算</view>
+    </view>
+  </block>
+
+  <view class="t-hint foot">单条记录可点击进入编辑，删除为逻辑删除</view>
+</view>
+
+<!-- ==================== 份量弹层 ==================== -->
+<view wx:if="{{sheet.show}}" class="mask" catchtap="onCloseSheet">
+  <view class="sheet" catchtap="noop">
+    <view class="sheet-head">
+      <view class="flex1">
+        <text class="sheet-title">{{sheet.food.foodName}}</text>
+        <text class="sheet-sub">{{sheet.food.kcalPer100g}} kcal / 100g</text>
+      </view>
+      <text class="sheet-close" catchtap="onCloseSheet">✕</text>
+    </view>
+
+    <!-- 同组食物切换：换食物保留份量，连续录入不用退出弹层 -->
+    <view class="chip-scroll" wx:if="{{sheet.sameGroup.length > 1}}">
+      <scroll-view scroll-x class="chip-scroll-view">
+        <view
+          wx:for="{{sheet.sameGroup}}"
+          wx:key="id"
+          class="chip {{sheet.food.id === item.id ? 'chip-on' : ''}}"
+          data-id="{{item.id}}"
+          catchtap="onSwitchFood"
+        >{{item.foodName}}</view>
+      </scroll-view>
+    </view>
+
+    <view class="field-label">餐次</view>
+    <view class="chip-row">
+      <view
+        wx:for="{{mealOptions}}"
+        wx:key="code"
+        class="chip {{sheet.meal === item.code ? 'chip-on' : ''}}"
+        data-code="{{item.code}}"
+        catchtap="onPickMeal"
+      >{{item.label}}</view>
+    </view>
+
+    <block wx:if="{{sheet.meal === 'snack'}}">
+      <view class="field-label">加餐类型</view>
+      <view class="chip-row">
+        <view
+          wx:for="{{snackOptions}}"
+          wx:key="code"
+          class="chip chip-sm {{sheet.snackTag === item.code ? 'chip-on' : ''}}"
+          data-code="{{item.code}}"
+          catchtap="onPickSnack"
+        >{{item.label}}</view>
+      </view>
+    </block>
+
+    <view class="field-label">份量（克）</view>
+    <view class="gram-row">
+      <view class="stepper" data-step="-10" catchtap="onGramStep">−</view>
+      <input
+        class="gram-input"
+        type="number"
+        value="{{sheet.grams}}"
+        bindinput="onGramInput"
+      />
+      <view class="stepper" data-step="10" catchtap="onGramStep">+</view>
+      <text class="gram-kcal">≈ {{sheet.food.kcalPer100g * sheet.grams / 100}} kcal</text>
+    </view>
+    <view class="chip-row">
+      <view
+        wx:for="{{gramPresets}}"
+        wx:key="*this"
+        class="chip chip-sm {{sheet.grams == item ? 'chip-on' : ''}}"
+        data-gram="{{item}}"
+        catchtap="onPickGram"
+      >{{item}}g</view>
+    </view>
+
+    <view class="sheet-foot">
+      <text class="added-hint" wx:if="{{sheet.addedCount}}">本餐已添加 {{sheet.addedCount}} 项</text>
+      <view class="row foot-btns">
+        <view class="btn-ghost flex1" catchtap="onFinishRecord">完成</view>
+        <view class="btn-primary flex1 {{sheet.saving ? 'disabled' : ''}}" catchtap="onConfirmAdd">
+          {{sheet.saving ? '提交中…' : '确认添加'}}
+        </view>
+      </view>
+    </view>
+  </view>
+</view>
+
+<!-- ==================== 菜品明细弹层 ==================== -->
+<view wx:if="{{dishSheet.show}}" class="mask" catchtap="onDishClose">
+  <view class="sheet" catchtap="noop">
+    <view class="sheet-head">
+      <view class="flex1">
+        <text class="sheet-title">{{dishSheet.dish.name}}</text>
+        <text class="sheet-sub">{{dishSheet.dish.kcal}} kcal / 份</text>
+      </view>
+      <text class="sheet-close" catchtap="onDishClose">✕</text>
+    </view>
+
+    <view class="field-label">餐次</view>
+    <view class="chip-row">
+      <view
+        wx:for="{{mealOptions}}"
+        wx:key="code"
+        class="chip {{dishSheet.meal === item.code ? 'chip-on' : ''}}"
+        data-code="{{item.code}}"
+        catchtap="onDishPickMeal"
+      >{{item.label}}</view>
+    </view>
+
+    <view class="field-label">食材明细（已入库项只能改克重）</view>
+    <view class="d-item" wx:for="{{dishSheet.items}}" wx:key="name">
+      <view class="d-main">
+        <view class="flex1">
+          <text class="d-name">{{item.name}}</text>
+          <text wx:if="{{item.kcalStatus === 'est'}}" class="d-tag">估算</text>
+        </view>
+        <input
+          class="edit-gram"
+          type="number"
+          value="{{item.grams}}"
+          data-index="{{index}}"
+          bindinput="onDishWeightInput"
+        />
+        <text class="edit-unit">g</text>
+        <text
+          wx:if="{{item.kcalStatus === 'est'}}"
+          class="d-replace"
+          data-index="{{index}}"
+          catchtap="onDishReplace"
+        >替换</text>
+      </view>
+      <text wx:if="{{item.unitDesc}}" class="d-unit">{{item.unitDesc}}</text>
+    </view>
+
+    <!-- 替换面板：未入库食材从库里挑一个顶上 -->
+    <block wx:if="{{dishSheet.replacing >= 0}}">
+      <view class="field-label">选择替代食材</view>
+      <view class="search search-sm">
+        <text class="search-icon">🔍</text>
+        <input
+          class="search-input"
+          placeholder="搜食材"
+          value="{{dishSheet.pickKeyword}}"
+          bindinput="onDishPickInput"
+        />
+      </view>
+      <scroll-view scroll-y class="pick-list">
+        <block wx:for="{{groups}}" wx:for-item="g" wx:key="code">
+          <block wx:for="{{g.items}}" wx:for-item="f" wx:key="id">
+            <view
+              wx:if="{{!dishSheet.pickKeyword || f.foodName.indexOf(dishSheet.pickKeyword) >= 0}}"
+              class="pick-item"
+              data-id="{{f.id}}"
+              catchtap="onDishPickFood"
+            >
+              <text class="flex1">{{f.foodName}}</text>
+              <text class="t-hint">{{f.kcalPer100g}} kcal/100g</text>
+            </view>
+          </block>
+        </block>
+      </scroll-view>
+      <view class="btn-ghost replace-cancel" catchtap="onDishCloseReplace">取消替换</view>
+    </block>
+
+    <view class="sheet-foot">
+      <view class="row foot-btns">
+        <view class="btn-ghost flex1" catchtap="onDishClose">取消</view>
+        <view
+          class="btn-primary flex1 {{dishSheet.saving ? 'disabled' : ''}}"
+          catchtap="onDishConfirm"
+        >{{dishSheet.saving ? '提交中…' : '记入'}}</view>
+      </view>
+    </view>
+  </view>
+</view>
+
+<!-- ==================== 记录编辑弹层 ==================== -->
+<view wx:if="{{editor.show}}" class="mask" catchtap="onCloseEditor">
+  <view class="sheet" catchtap="noop">
+    <view class="sheet-head">
+      <text class="sheet-title flex1">{{editor.name}}</text>
+      <text class="sheet-close" catchtap="onCloseEditor">✕</text>
+    </view>
+
+    <view class="field-label">餐次</view>
+    <view class="chip-row">
+      <view
+        wx:for="{{mealOptions}}"
+        wx:key="code"
+        class="chip {{editor.meal === item.code ? 'chip-on' : ''}}"
+        data-code="{{item.code}}"
+        catchtap="onEditorPickMeal"
+      >{{item.label}}</view>
+    </view>
+
+    <view class="field-label">食材明细</view>
+    <view class="edit-item" wx:for="{{editor.items}}" wx:key="foodId" >
+      <text class="edit-name flex1 ellipsis">{{item.foodName}}</text>
+      <input
+        class="edit-gram"
+        type="number"
+        value="{{item.weightG}}"
+        data-index="{{index}}"
+        bindinput="onEditorWeightInput"
+      />
+      <text class="edit-unit">g</text>
+      <text class="edit-del" data-index="{{index}}" catchtap="onEditorRemoveItem">🗑</text>
+    </view>
+
+    <view class="sheet-foot">
+      <view class="row foot-btns">
+        <view class="btn-danger flex1" catchtap="onEditorDelete">删除整条</view>
+        <view class="btn-primary flex1 {{editor.saving ? 'disabled' : ''}}" catchtap="onEditorSave">
+          {{editor.saving ? '保存中…' : '保存'}}
+        </view>
+      </view>
+    </view>
+  </view>
+</view>
+
+<!-- ==================== 运动弹层 ==================== -->
+<view wx:if="{{sportSheet.show}}" class="mask" catchtap="onCloseSportSheet">
+  <view class="sheet" catchtap="noop">
+    <view class="sheet-head">
+      <view class="flex1">
+        <text class="sheet-title">{{sportSheet.sport.sportName}}</text>
+        <text class="sheet-sub">MET {{sportSheet.sport.met}} · 消耗由后端按体重计算</text>
+      </view>
+      <text class="sheet-close" catchtap="onCloseSportSheet">✕</text>
+    </view>
+
+    <block wx:if="{{sportSheet.mode === 'edit'}}">
+      <view class="field-label">换项目</view>
+      <view class="chip-scroll">
+        <scroll-view scroll-x class="chip-scroll-view">
+          <view
+            wx:for="{{sportLib}}"
+            wx:key="id"
+            class="chip {{sportSheet.sport.id === item.id ? 'chip-on' : ''}}"
+            data-id="{{item.id}}"
+            catchtap="onSportSwitch"
+          >{{item.sportName}}</view>
+        </scroll-view>
+      </view>
+    </block>
+
+    <view class="field-label">时长（分钟）</view>
+    <view class="gram-row">
+      <view class="stepper" data-step="-5" catchtap="onSportStep">−</view>
+      <input
+        class="gram-input"
+        type="number"
+        value="{{sportSheet.minutes}}"
+        bindinput="onSportMinutesInput"
+      />
+      <view class="stepper" data-step="5" catchtap="onSportStep">+</view>
+    </view>
+
+    <view class="sheet-foot">
+      <view class="row foot-btns">
+        <view wx:if="{{sportSheet.mode === 'edit'}}" class="btn-danger flex1" catchtap="onSportDelete">删除</view>
+        <view class="btn-primary flex1 {{sportSheet.saving ? 'disabled' : ''}}" catchtap="onSportSave">
+          {{sportSheet.saving ? '提交中…' : (sportSheet.mode === 'edit' ? '保存' : '记录')}}
+        </view>
+      </view>
+    </view>
+  </view>
+</view>

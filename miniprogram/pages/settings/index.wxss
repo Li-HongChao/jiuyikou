@@ -1,0 +1,147 @@
+.card-head {
+  margin-bottom: 12rpx;
+}
+
+.card-head.mt {
+  margin-top: 28rpx;
+}
+
+.form-row {
+  display: flex;
+  align-items: center;
+  min-height: 96rpx;
+  border-bottom: 1rpx solid var(--line);
+}
+
+.form-row:last-child {
+  border-bottom: none;
+}
+
+.form-label {
+  width: 200rpx;
+  font-size: 28rpx;
+  color: var(--text2);
+}
+
+.form-input {
+  flex: 1;
+  text-align: right;
+  font-size: 29rpx;
+}
+
+.picker-v {
+  font-size: 29rpx;
+  text-align: right;
+  padding-right: 8rpx;
+}
+
+.ph {
+  color: var(--text3);
+}
+
+.opt-list {
+  display: flex;
+  gap: 14rpx;
+}
+
+.opt {
+  flex: 1;
+  background: #F8F9FA;
+  border-radius: 16rpx;
+  padding: 18rpx 10rpx;
+  text-align: center;
+  border: 2rpx solid transparent;
+}
+
+.opt-on {
+  background: var(--primary-bg);
+  border-color: var(--primary);
+}
+
+.opt-label {
+  display: block;
+  font-size: 26rpx;
+  font-weight: 600;
+}
+
+.opt-desc {
+  display: block;
+  margin-top: 6rpx;
+  font-size: 19rpx;
+  color: var(--text3);
+}
+
+.mt {
+  margin-top: 20rpx;
+}
+
+.chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14rpx;
+}
+
+.chip {
+  padding: 12rpx 26rpx;
+  border-radius: 999rpx;
+  background: #F2F3F5;
+  font-size: 26rpx;
+  color: var(--text2);
+}
+
+.chip-sm {
+  padding: 10rpx 22rpx;
+  font-size: 24rpx;
+}
+
+.chip-on {
+  background: var(--primary-bg);
+  color: var(--primary-dark);
+  font-weight: 600;
+}
+
+.btn-ghost {
+  margin-top: 20rpx;
+}
+
+.food-row {
+  display: flex;
+  align-items: center;
+  padding: 18rpx 0;
+  border-bottom: 1rpx solid var(--line);
+}
+
+.food-n {
+  display: block;
+  font-size: 28rpx;
+}
+
+.food-s {
+  display: block;
+  margin-top: 6rpx;
+  font-size: 21rpx;
+  color: var(--text3);
+}
+
+.food-del {
+  font-size: 24rpx;
+  color: var(--red);
+  padding: 8rpx 4rpx;
+}
+
+.switch-row {
+  display: flex;
+  align-items: center;
+  height: 96rpx;
+  border-bottom: 1rpx solid var(--line);
+  font-size: 28rpx;
+}
+
+.switch-row:last-of-type {
+  border-bottom: none;
+}
+
+.foot {
+  text-align: center;
+  padding: 30rpx 0;
+}

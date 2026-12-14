@@ -1,0 +1,46 @@
+.ring-wrap {
+  position: relative;
+  width: 340rpx;
+  height: 340rpx;
+  margin: 0 auto;
+}
+
+.ring-canvas {
+  width: 340rpx;
+  height: 340rpx;
+}
+
+.ring-center {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 340rpx;
+  height: 340rpx;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.ring-label {
+  font-size: 24rpx;
+  color: var(--text2);
+  margin-bottom: 6rpx;
+}
+
+.ring-value {
+  font-size: 68rpx;
+  font-weight: 700;
+  line-height: 1.05;
+  color: var(--text);
+}
+
+.ring-value.over {
+  color: var(--red);
+}
+
+.ring-unit {
+  font-size: 22rpx;
+  color: var(--text3);
+  margin-top: 4rpx;
+}
